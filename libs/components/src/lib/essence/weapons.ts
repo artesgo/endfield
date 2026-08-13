@@ -273,6 +273,20 @@ export const weapons: IWeapon[] = [
     skill: 'medicant',
   },
   {
+    name: 'Junction Point',
+    star: 6,
+    primary: 'int',
+    secondary: 'ultimate gain boost',
+    skill: 'efficacy',
+  },
+  {
+    name: 'Golden Age',
+    star: 6,
+    primary: 'will',
+    secondary: 'treatment efficiency boost',
+    skill: 'pursuit',
+  },
+  {
     name: 'Sundering Steel',
     star: 5,
     primary: 'agi',
