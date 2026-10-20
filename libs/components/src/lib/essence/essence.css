@@ -87,7 +87,6 @@ label {
 
 .map caption {
   pointer-events: none;
-  height: 120px;
   overflow: hidden;
 }
 
@@ -105,10 +104,6 @@ label {
   position: relative;
   font-size: 1.2rem;
   font-weight: bold;
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
-  margin-left: -1rem;
-  margin-right: -1rem;
 }
 
 .map td {

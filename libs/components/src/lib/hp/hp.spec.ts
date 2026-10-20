@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Hp } from './hp';
 
 describe('Hp', () => {
-  let component: Hp;
   let fixture: ComponentFixture<Hp>;
 
   beforeEach(async () => {
@@ -11,11 +10,10 @@ describe('Hp', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(Hp);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
+    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('renders its content', () => {
+    expect(fixture.nativeElement.textContent?.trim()).toBe('Components works!');
   });
 });

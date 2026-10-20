@@ -287,6 +287,20 @@ export const weapons: IWeapon[] = [
     skill: 'pursuit',
   },
   {
+    name: 'Jade Vessel',
+    star: 6,
+    primary: 'int',
+    secondary: 'cryo dmg boost',
+    skill: 'efficacy',
+  },
+  {
+    name: 'Lunar Calling',
+    star: 6,
+    primary: 'will',
+    secondary: 'attack boost',
+    skill: 'infliction',
+  },
+  {
     name: 'Sundering Steel',
     star: 5,
     primary: 'agi',
