@@ -301,6 +301,20 @@ export const weapons: IWeapon[] = [
     skill: 'infliction',
   },
   {
+    name: 'Sweet Deal',
+    star: 6,
+    primary: 'str',
+    secondary: 'nature dmg boost',
+    skill: 'flow',
+  },
+  {
+    name: 'Star of Tomorrow',
+    star: 6,
+    primary: 'str',
+    secondary: 'ultimate gain boost',
+    skill: 'assault',
+  },
+  {
     name: 'Sundering Steel',
     star: 5,
     primary: 'agi',
