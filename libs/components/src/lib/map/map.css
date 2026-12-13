@@ -1,0 +1,10 @@
+/* Decorative originium sigil — holographic glow, sized as a centerpiece */
+
+svg {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 30px rgba(169, 139, 255, 0.45)) drop-shadow(0 0 12px rgba(77, 232, 220, 0.3));
+}

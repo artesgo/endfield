@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IPrimary, ISecondary, ISkill } from './essence-model';
 import { essenceMaps } from './maps';
-import { weapons } from './weapons';
+import { IWeapon, weapons } from './weapons';
 
 @Component({
   selector: 'ef-essence',
@@ -49,6 +49,7 @@ export class Essence {
     'efficacy',
   ]);
   hideFives = signal(false);
+  showAll = signal(false);
   selectedPrimaries = signal<IPrimary[]>([]);
   selectedSecondary = signal<ISecondary | null>(null);
   selectedSkill = signal<ISkill | null>(null);
@@ -57,17 +58,11 @@ export class Essence {
 
   weaponMap = computed(() => {
     const maps = this.maps();
-    const weapons = this.weapons();
-    const selectedSecondary = this.selectedSecondary();
-    const selectedSkill = this.selectedSkill();
     return maps.map((map) => {
-      const mapWeapons = weapons
+      const mapWeapons = this.weapons()
         .filter((weapon) => map.map.secondaries.includes(weapon.secondary))
         .filter((weapon) => map.map.skills.includes(weapon.skill))
-        .filter((weapon) => !selectedSecondary || weapon.secondary === selectedSecondary)
-        .filter((weapon) => !selectedSkill || weapon.skill === selectedSkill)
-        .filter((weapon) => !this.hideFives() || weapon.star !== 5)
-        .filter((weapon) => !this.searchTerm() || weapon.name.toLowerCase().includes(this.searchTerm().toLowerCase()));
+        .filter((weapon) => this.matches(weapon));
 
       return {
         ...map,
@@ -75,6 +70,30 @@ export class Essence {
       };
     });
   });
+
+  allWeapons = computed(() =>
+    this.weapons()
+      .filter((weapon) => this.matches(weapon))
+      .map((weapon) => ({
+        ...weapon,
+        maps: this.maps()
+          .filter((map) => map.map.secondaries.includes(weapon.secondary) && map.map.skills.includes(weapon.skill))
+          .map((map) => map.name),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
+
+  private matches(weapon: IWeapon) {
+    const secondary = this.selectedSecondary();
+    const skill = this.selectedSkill();
+    // shortcut: filters by skill/secondary only, ignoring map primaries, matching the per-map table behaviour.
+    return (
+      (!secondary || weapon.secondary === secondary) &&
+      (!skill || weapon.skill === skill) &&
+      (!this.hideFives() || weapon.star !== 5) &&
+      (!this.searchTerm() || weapon.name.toLowerCase().includes(this.searchTerm().toLowerCase()))
+    );
+  }
 
   navigate(path: string) {
     this.router.navigate([path]);

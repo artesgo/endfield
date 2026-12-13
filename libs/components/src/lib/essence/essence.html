@@ -1,98 +1,160 @@
 <div class="page">
-  <div class="flex header">
+  <header class="masthead">
+    <div class="masthead-edge" aria-hidden="true"></div>
     <h1>Essence Farm Solver</h1>
-    <div>
-      buy me a
-      <a href="https://www.ko-fi.com/artesra" target="_blank">coffee</a>
-    </div>
-    <!-- @let hideFive = hideFives(); -->
-    <!-- <button (click)="hideFives.set(!hideFive)">{{ hideFive ? 'Hiding 5*' : 'Showing 5*' }}</button> -->
-  </div>
+    <a class="ko-fi" href="https://www.ko-fi.com/artesra" target="_blank">
+      <span class="ko-fi-label">buy me a</span>
+      <span class="ko-fi-word">coffee</span>
+    </a>
+  </header>
 
-  <div class="search">
-    <input
-      type="text"
-      placeholder="Search weapons..."
-      [value]="searchTerm()"
-      (input)="searchTerm.set($event.target.value)"
-    />
+  <div class="controls">
+    <div class="search-field">
+      <input
+        type="text"
+        placeholder="Search weapons..."
+        list="weapon-names"
+        autocomplete="off"
+        [value]="searchTerm()"
+        (input)="searchTerm.set($event.target.value)"
+      />
+      <datalist id="weapon-names">
+        @for (weapon of weapons(); track weapon.name) {
+          <option [value]="weapon.name"></option>
+        }
+      </datalist>
+    </div>
 
     @let _hideFives = hideFives();
-    <button (click)="hideFives.set(!_hideFives)" class="locks" [class.selected]="_hideFives">
-      {{ _hideFives ? 'Show 5*' : 'Hide 5*' }}
+    <button (click)="hideFives.set(!_hideFives)" class="toggle" [class.selected]="_hideFives">
+      {{ _hideFives ? 'Show 5★' : 'Hide 5★' }}
+    </button>
+
+    @let _showAll = showAll();
+    <button (click)="showAll.set(!_showAll)" class="toggle" [class.selected]="_showAll">
+      {{ _showAll ? 'Group by map' : 'All weapons' }}
     </button>
   </div>
 
-  <h2>Secondary Locks</h2>
-  <div class="flex">
-    @let _selectedSecondary = selectedSecondary();
-    @for (secondary of secondaries(); track secondary) {
-      <button
-        class="locks"
-        [class.selected]="_selectedSecondary === secondary"
-        [id]="secondary"
-        (click)="selectedSecondary.set(secondary)"
-      >
-        {{ secondary }}
+  <section class="lock-group">
+    <h2>Secondary Locks</h2>
+    <div class="locks">
+      @let _selectedSecondary = selectedSecondary();
+      @for (secondary of secondaries(); track secondary) {
+        <button
+          class="lock"
+          [class.selected]="_selectedSecondary === secondary"
+          [id]="secondary"
+          (click)="selectedSecondary.set(secondary)"
+        >
+          {{ secondary }}
+        </button>
+      }
+      <button class="lock" [class.selected]="!_selectedSecondary" [id]="'none'" (click)="selectedSecondary.set(null)">
+        None
       </button>
-    }
-    <button class="locks" [class.selected]="!_selectedSecondary" [id]="'none'" (click)="selectedSecondary.set(null)">
-      None
-    </button>
-  </div>
+    </div>
+  </section>
 
-  <h2>Skill Locks</h2>
-  <div class="flex">
-    @let _selectedSkill = selectedSkill();
-    @for (skill of skills(); track skill) {
-      <button class="locks" [class.selected]="_selectedSkill === skill" [id]="skill" (click)="selectedSkill.set(skill)">
-        {{ skill }}
+  <section class="lock-group">
+    <h2>Skill Locks</h2>
+    <div class="locks">
+      @let _selectedSkill = selectedSkill();
+      @for (skill of skills(); track skill) {
+        <button class="lock" [class.selected]="_selectedSkill === skill" [id]="skill" (click)="selectedSkill.set(skill)">
+          {{ skill }}
+        </button>
+      }
+      <button class="lock" [class.selected]="!_selectedSkill" [id]="'no-skill'" (click)="selectedSkill.set(null)">
+        None
       </button>
-    }
-    <button class="locks" [class.selected]="!_selectedSkill" [id]="'no-skill'" (click)="selectedSkill.set(null)">
-      None
-    </button>
-  </div>
+    </div>
+  </section>
 
-  @for (map of weaponMap(); track map.name) {
-    @if (map.weapons.length > 0) {
-      <div class="map">
-        <table>
-          <caption>
-            {{
-              map.name
-            }}
-            <img [ngSrc]="map.img" [height]="540" [width]="960" [alt]="map.name" />
-          </caption>
-          <thead>
-            <tr>
-              <th>Stars</th>
-              <th>Weapon</th>
-              <th>Primary</th>
-              <th>Secondary</th>
-              <th>Skill</th>
-              <th>Owned</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (weapon of map.weapons; track weapon.name) {
+  @if (_showAll) {
+    @let _allWeapons = allWeapons();
+    @if (_allWeapons.length > 0) {
+      <section class="map-panel">
+        <div class="map-table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td class="star">{{ weapon.star }}</td>
-                <td class="name">{{ weapon.name }}</td>
-                <td class="primary">{{ weapon.primary }}</td>
-                <td class="secondary">{{ weapon.secondary }}</td>
-                <td class="skill">{{ weapon.skill }}</td>
-                <td class="action">
-                  @let stored = storageCount(weapon.name);
-                  <button class="add" (click)="add(weapon.name)">+</button>
-                  ({{ stored }})
-                  <button [class.sub]="stored > 0" (click)="subtract(weapon.name)">-</button>
-                </td>
+                <th>Stars</th>
+                <th>Weapon</th>
+                <th>Primary</th>
+                <th>Secondary</th>
+                <th>Skill</th>
+                <th>Owned</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (weapon of _allWeapons; track weapon.name) {
+                <tr>
+                  <td class="star">{{ weapon.star }}</td>
+                  <td class="name">
+                    {{ weapon.name }}
+                    <span class="maps-tip">
+                      <span>{{ weapon.maps.length ? weapon.maps.join(' · ') : 'Not farmable on any map' }}</span>
+                    </span>
+                  </td>
+                  <td class="primary">{{ weapon.primary }}</td>
+                  <td class="secondary">{{ weapon.secondary }}</td>
+                  <td class="skill">{{ weapon.skill }}</td>
+                  <td class="action">
+                    @let stored = storageCount(weapon.name);
+                    <button class="add" (click)="add(weapon.name)" aria-label="Add one {{ weapon.name }}">+</button>
+                    <span class="count" [class.owned]="stored > 0">({{ stored }})</span>
+                    <button [class.sub]="stored > 0" (click)="subtract(weapon.name)" aria-label="Remove one {{ weapon.name }}">-</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  } @else {
+    @for (map of weaponMap(); track map.name) {
+      @if (map.weapons.length > 0) {
+        <section class="map-panel">
+          <div class="map-banner">
+            <img [ngSrc]="map.img" [height]="240" [width]="960" [alt]="map.name" />
+            <div class="map-banner-scrim" aria-hidden="true"></div>
+            <h3 class="map-name">{{ map.name }}</h3>
+          </div>
+          <div class="map-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Stars</th>
+                  <th>Weapon</th>
+                  <th>Primary</th>
+                  <th>Secondary</th>
+                  <th>Skill</th>
+                  <th>Owned</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (weapon of map.weapons; track weapon.name) {
+                  <tr>
+                    <td class="star">{{ weapon.star }}</td>
+                    <td class="name">{{ weapon.name }}</td>
+                    <td class="primary">{{ weapon.primary }}</td>
+                    <td class="secondary">{{ weapon.secondary }}</td>
+                    <td class="skill">{{ weapon.skill }}</td>
+                    <td class="action">
+                      @let stored = storageCount(weapon.name);
+                      <button class="add" (click)="add(weapon.name)" aria-label="Add one {{ weapon.name }}">+</button>
+                      <span class="count" [class.owned]="stored > 0">({{ stored }})</span>
+                      <button [class.sub]="stored > 0" (click)="subtract(weapon.name)" aria-label="Remove one {{ weapon.name }}">-</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
     }
   }
 </div>

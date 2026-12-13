@@ -1,30 +1,117 @@
-/* Global Styles */
+/* ============================================================
+   Endfield Essence Finder — Originium Holographic
+   Industrial sci-fi ground with thin-film iridescence.
+   ============================================================ */
+
+@font-face {
+  font-family: 'Saira';
+  src: url('/fonts/saira-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  /* Ground & surfaces — deep gunmetal, cool tint */
+  --ground: #0a0e14;
+  --ground-2: #0c1119;
+  --surface: #111826;
+  --surface-2: #16202f;
+  --surface-3: #1b2637;
+  --line: #24334a;
+  --line-soft: #1c2637;
+
+  /* Ink — cool white and hue-tinted slate (never neutral gray) */
+  --ink: #e9eef6;
+  --ink-dim: #a7b8cc;
+  --ink-faint: #6d8098;
+
+  /* Originium — the world's energy accent */
+  --originium: #45e7d2;
+  --originium-deep: #1fb9a8;
+
+  /* Thin-film holographic spectrum */
+  --holo-cyan: #4de8dc;
+  --holo-blue: #6fa9ff;
+  --holo-violet: #a98bff;
+  --holo-magenta: #ff8ad0;
+  --holo-amber: #ffd36b;
+  --holo: linear-gradient(
+    115deg,
+    var(--holo-cyan),
+    var(--holo-blue),
+    var(--holo-violet),
+    var(--holo-magenta),
+    var(--holo-amber)
+  );
+  --holo-soft: linear-gradient(
+    115deg,
+    rgba(77, 232, 220, 0.16),
+    rgba(111, 169, 255, 0.16),
+    rgba(169, 139, 255, 0.16),
+    rgba(255, 138, 208, 0.16),
+    rgba(255, 211, 107, 0.16)
+  );
+
+  /* States */
+  --warn: #ff8080;
+  --ok: #45e7d2;
+
+  /* Type */
+  --font-display: 'Saira', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  /* Geometry — angular cut */
+  --cut: 12px;
+  --cut-sm: 8px;
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue',
-    sans-serif;
-  line-height: 1.6;
-  color: #333;
-  background: #f5f5f5;
+  font-family: var(--font-display);
+  line-height: 1.55;
+  color: var(--ink);
+  background-color: var(--ground);
+  /* Immersive holographic ground: spectral washes over gunmetal + fine grid */
+  background-image:
+    radial-gradient(1100px 620px at 82% -12%, rgba(111, 169, 255, 0.12), transparent 62%),
+    radial-gradient(900px 560px at 8% 112%, rgba(169, 139, 255, 0.10), transparent 60%),
+    radial-gradient(700px 420px at 50% 40%, rgba(69, 231, 210, 0.05), transparent 70%),
+    linear-gradient(rgba(120, 160, 210, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 160, 210, 0.045) 1px, transparent 1px);
+  background-size: auto, auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: #3498db;
+  color: var(--originium);
   text-decoration: none;
 }
-
 a:hover {
+  color: var(--holo-cyan);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 button {
   font-family: inherit;
+  cursor: pointer;
 }
 
 input,
@@ -36,4 +123,40 @@ textarea {
 img {
   max-width: 100%;
   height: auto;
+}
+
+/* Browser surfaces from the palette, not defaults */
+::selection {
+  background: rgba(69, 231, 210, 0.35);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--originium);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--ground-2);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border: 2px solid var(--ground-2);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--originium-deep);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

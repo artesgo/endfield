@@ -101,8 +101,38 @@ describe('Essence', () => {
     expect(fixture.nativeElement.querySelectorAll('table')).toHaveLength(0);
   });
 
-  it('removes five star weapons when hidden', () => {
-    const visibleBefore = shownWeapons().length;
+  it('lists every weapon in a single table with the maps it drops from', () => {
+    component.showAll.set(true);
+    fixture.detectChanges();
+
+    const rows = component.allWeapons();
+
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((weapon) => weapon.maps.length > 0)).toBe(true);
+    expect(fixture.nativeElement.querySelectorAll('table')).toHaveLength(1);
+  });
+
+  it('keeps the single table search and locks working', () => {
+    component.showAll.set(true);
+    component.searchTerm.set('thermite');
+    fixture.detectChanges();
+
+    const rows = component.allWeapons();
+
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((weapon) => weapon.name.toLowerCase().includes('thermite'))).toBe(true);
+  });
+
+  it('offers every weapon name in the search typeahead', () => {
+    fixture.detectChanges();
+
+    const options = fixture.nativeElement.querySelectorAll('datalist#weapon-names option') as NodeListOf<HTMLOptionElement>;
+
+    expect(options).toHaveLength(component.weapons().length);
+    expect(Array.from(options).some((option) => option.value === WEAPON_NAME)).toBe(true);
+  });
+
+  it('removes five star weapons when hidden', () => {    const visibleBefore = shownWeapons().length;
 
     component.hideFives.set(true);
 

@@ -165,7 +165,7 @@ export const essenceMaps: { name: string; img: string; map: IMap }[] = [
   },
   {
     name: 'Ying Lung Pass',
-    img: 's_sword-vault.jpg',
+    img: 's_yinglung.png',
     map: {
       primaries: ['agi', 'str', 'int', 'will', 'main'],
       secondaries: [
@@ -183,7 +183,7 @@ export const essenceMaps: { name: string; img: string; map: IMap }[] = [
   },
   {
     name: 'North Wuling EZ',
-    img: 's_sword-vault.jpg',
+    img: 's_wuling-exclusion.png',
     map: {
       primaries: ['agi', 'str', 'int', 'will', 'main'],
       secondaries: [
@@ -196,16 +196,61 @@ export const essenceMaps: { name: string; img: string; map: IMap }[] = [
         'arts dmg boost',
         'treatment efficiency boost',
       ],
-      skills: [
-        'assault',
-        'suppression',
-        'pursuit',
-        'crusher',
-        'inspiring',
-        'infliction',
-        'medicant',
-        'efficacy'
+      skills: ['assault', 'suppression', 'pursuit', 'crusher', 'inspiring', 'infliction', 'medicant', 'efficacy'],
+    },
+  },
+  {
+    name: 'Snowy Forest',
+    img: 's_snowy-forest.png',
+    map: {
+      primaries: ['agi', 'str', 'int', 'will', 'main'],
+      secondaries: [
+        'attack boost',
+        'hp boost',
+        'heat dmg boost',
+        'electric dmg boost',
+        'critical rate boost',
+        'ultimate gain boost',
+        'arts dmg boost',
+        'treatment efficiency boost',
       ],
+      skills: ['assault', 'crusher', 'inspiring', 'brutality', 'medicant', 'detonate', 'twilight', 'flow'],
+    },
+  },
+  {
+    name: "Si's Painting",
+    img: 's_si-painting.png',
+    map: {
+      primaries: ['agi', 'str', 'int', 'will', 'main'],
+      secondaries: [
+        'attack boost',
+        'physical dmg boost',
+        'heat dmg boost',
+        'cryo dmg boost',
+        'nature dmg boost',
+        'critical rate boost',
+        'arts intensity boost',
+        'ultimate gain boost',
+      ],
+      skills: ['suppression', 'pursuit', 'combative', 'infliction', 'fracture', 'detonate', 'flow', 'efficacy'],
+    },
+  },
+  {
+    name: 'Old Dam',
+    img: 's_old-dam.png',
+    map: {
+      primaries: ['agi', 'str', 'int', 'will', 'main'],
+      secondaries: [
+        'hp boost',
+        'heat dmg boost',
+        'electric dmg boost',
+        'cryo dmg boost',
+        'nature dmg boost',
+        'critical rate boost',
+        'ultimate gain boost',
+        'arts dmg boost',
+      ],
+      skills: ['assault', 'pursuit', 'inspiring', 'brutality', 'medicant', 'fracture', 'twilight', 'efficacy'],
     },
   },
 ];
