@@ -1448,7 +1448,7 @@ describe('Foundry', () => {
     expect(component.cellFromEvent(outside)).toBe(-1);
   });
 
-  it('scales the whole map to fit the viewport so nothing ever scrolls', () => {
+  it('uses a fixed tile size so the map can be scrolled', () => {
     fixture.detectChanges();
     const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
     const host = canvas.parentElement as HTMLElement;
@@ -1457,27 +1457,28 @@ describe('Foundry', () => {
 
     component.layout();
 
-    // min(1200 / 60, 800 / 40) = 20px tiles; the 60×40 map then exactly fills 1200×800.
-    expect(component.tileSize()).toBe(20);
+    // Fixed tile size (TILE = 28), map is 200×150 so it's much larger than the viewport.
+    expect(component.tileSize()).toBe(28);
     expect(component.viewW()).toBe(1200);
     expect(component.viewH()).toBe(800);
-    expect(component.offsetX()).toBe(0);
-    expect(component.offsetY()).toBe(0);
+    // Map is centered initially: (1200 - 200*28) / 2 = (1200 - 5600) / 2 = -2200
+    expect(component.offsetX()).toBe(Math.floor((1200 - 200 * 28) / 2));
+    expect(component.offsetY()).toBe(Math.floor((800 - 150 * 28) / 2));
   });
 
-  it('centres the map when the viewport is wider than the map', () => {
+  it('centres the map when the viewport is larger than the map', () => {
     fixture.detectChanges();
     const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
     const host = canvas.parentElement as HTMLElement;
-    Object.defineProperty(host, 'clientWidth', { value: 1680, configurable: true });
-    Object.defineProperty(host, 'clientHeight', { value: 560, configurable: true });
+    Object.defineProperty(host, 'clientWidth', { value: 6000, configurable: true });
+    Object.defineProperty(host, 'clientHeight', { value: 4500, configurable: true });
 
     component.layout();
 
-    // Height binds: 560 / 40 = 14px tiles → map is 840×560, centred horizontally.
-    expect(component.tileSize()).toBe(14);
-    expect(component.offsetX()).toBe(Math.floor((1680 - 60 * 14) / 2));
-    expect(component.offsetY()).toBe(0);
+    // Fixed tile size, map is 200×150 = 5600×4200, centered in 6000×4500 viewport.
+    expect(component.tileSize()).toBe(28);
+    expect(component.offsetX()).toBe(Math.floor((6000 - 200 * 28) / 2));
+    expect(component.offsetY()).toBe(Math.floor((4500 - 150 * 28) / 2));
   });
 
   it('draws the selected tool cursor once the pointer is over the map', () => {
@@ -1502,8 +1503,8 @@ describe('Foundry', () => {
 
     window.dispatchEvent(new Event('resize'));
 
-    // The resize handler re-ran layout(): 20px tiles fit 1200×800.
-    expect(component.tileSize()).toBe(20);
+    // The resize handler re-ran layout(): fixed 28px tiles.
+    expect(component.tileSize()).toBe(28);
   });
 
   it('drives the glide animation with requestAnimationFrame and cancels it on destroy', () => {

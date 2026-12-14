@@ -2,6 +2,64 @@
 
 Originium Holographic UI kit for Angular 21+, extracted from the Essence map view language.
 
+## Installation
+
+### From source (workspace)
+
+The UI kit lives in `libs/components` within the Nx workspace. To use it in another app in the same workspace:
+
+1. **Add the theme to your app's styles:**
+   ```json
+   "styles": ["libs/components/src/lib/ui-kit/theme.css", "apps/your-app/src/styles.css"]
+   ```
+
+2. **Import components in your app:**
+   ```ts
+   import { EfButton, EfPanel, EfTable } from 'artesgo-efui';
+   ```
+
+3. **Add the library to your app's dependencies** (if using a separate app):
+   ```bash
+   npm install artesgo-efui
+   ```
+
+### Build and publish
+
+To build the UI kit as a distributable package:
+
+```bash
+cd libs/components
+npm run build
+```
+
+This creates a distributable package in `dist/libs/components`.
+
+To publish to npm:
+
+```bash
+npm run publish
+```
+
+This builds the package and publishes it to the npm registry.
+
+### From npm (external project)
+
+If the package is published to npm:
+
+```bash
+npm install artesgo-efui
+```
+
+Then import the theme and components:
+
+```ts
+// In your app's angular.json or styles array
+"styles": ["node_modules/artesgo-efui/theme.css", "src/styles.css"]
+
+// In your component
+import { EfButton, EfPanel } from 'artesgo-efui';
+```
+
 ## Setup
 
 Load the shared theme once, before application styles:

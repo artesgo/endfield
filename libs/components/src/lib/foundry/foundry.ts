@@ -464,7 +464,7 @@ export class Foundry {
   readonly exportOpen = signal(false);
   readonly logs = signal<FoundryLog[]>([]);
 
-  // Viewport geometry: the whole map is scaled to fit, so nothing ever scrolls.
+  // Viewport geometry: the map is scrolled with drag-to-pan.
   readonly viewW = signal(0);
   readonly viewH = signal(0);
   readonly tileSize = signal(TILE);
@@ -473,6 +473,12 @@ export class Foundry {
   readonly mouseX = signal(0);
   readonly mouseY = signal(0);
   readonly pointerInside = signal(false);
+  // Drag-to-pan state
+  private isDragging = false;
+  private dragStartX = 0;
+  private dragStartY = 0;
+  private dragStartOffsetX = 0;
+  private dragStartOffsetY = 0;
 
   readonly mapWidth = MAP_W;
   readonly mapHeight = MAP_H;
@@ -558,7 +564,7 @@ export class Foundry {
     }
   };
 
-  /** Scale the whole map to fit the canvas so it is always fully visible — never scrolled. */
+  /** Layout the canvas with a fixed tile size so the map can be scrolled. */
   layout(): void {
     const canvas = this.canvasEl.nativeElement;
     const host = canvas.parentElement;
@@ -566,10 +572,11 @@ export class Foundry {
     const availH = host?.clientHeight ?? 0;
     if (availW === 0 || availH === 0) return;
     const dpr = window.devicePixelRatio || 1;
-    const tile = Math.max(8, Math.floor(Math.min(availW / MAP_W, availH / MAP_H)));
+    const tile = TILE; // fixed tile size, not scaled to fit
     this.viewW.set(availW);
     this.viewH.set(availH);
     this.tileSize.set(tile);
+    // Center the view on the map initially
     this.offsetX.set(Math.floor((availW - MAP_W * tile) / 2));
     this.offsetY.set(Math.floor((availH - MAP_H * tile) / 2));
     canvas.width = Math.floor(availW * dpr);
@@ -700,17 +707,41 @@ export class Foundry {
       const i = this.cellFromEvent(event as MouseEvent);
       if (i >= 0) this.onCellClick(i);
     });
+    canvas.addEventListener('mousedown', (event) => {
+      const e = event as MouseEvent;
+      if (e.button === 0) {
+        // Start dragging
+        this.isDragging = true;
+        this.dragStartX = e.clientX;
+        this.dragStartY = e.clientY;
+        this.dragStartOffsetX = this.offsetX();
+        this.dragStartOffsetY = this.offsetY();
+      }
+    });
     canvas.addEventListener('mousemove', (event) => {
       const e = event as MouseEvent;
       const rect = canvas.getBoundingClientRect();
       this.mouseX.set(e.clientX - rect.left);
       this.mouseY.set(e.clientY - rect.top);
       this.pointerInside.set(true);
-      const i = this.cellFromEvent(e);
-      this.onCellHover(i >= 0 ? i : null);
+      if (this.isDragging) {
+        // Pan the map
+        const dx = e.clientX - this.dragStartX;
+        const dy = e.clientY - this.dragStartY;
+        this.offsetX.set(this.dragStartOffsetX + dx);
+        this.offsetY.set(this.dragStartOffsetY + dy);
+        this.render();
+      } else {
+        const i = this.cellFromEvent(e);
+        this.onCellHover(i >= 0 ? i : null);
+      }
+    });
+    canvas.addEventListener('mouseup', () => {
+      this.isDragging = false;
     });
     canvas.addEventListener('mouseleave', () => {
       this.pointerInside.set(false);
+      this.isDragging = false;
       this.onCellHover(null);
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());

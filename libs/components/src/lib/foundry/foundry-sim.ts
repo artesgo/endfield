@@ -39,8 +39,8 @@ export interface Building {
 }
 
 export const TILE = 28;
-export const MAP_W = 60;
-export const MAP_H = 40;
+export const MAP_W = 200;
+export const MAP_H = 150;
 export const BUFFER_CAP = 4;
 export const MINER_RATE = 3;
 export const PUMP_RATE = 2;
