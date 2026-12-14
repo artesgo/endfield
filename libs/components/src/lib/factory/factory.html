@@ -1,0 +1,140 @@
+<div class="page">
+  <header class="masthead">
+    <div class="masthead-edge" aria-hidden="true"></div>
+    <div>
+      <span class="eyebrow">Facility 07 · Continuous shift</span>
+      <h1>Factory Operations</h1>
+    </div>
+    <div class="masthead-actions">
+      <ef-badge [tone]="running() ? 'originium' : 'amber'" [solid]="running()">
+        {{ running() ? 'Shift running' : 'Shift halted' }}
+      </ef-badge>
+      <ef-badge tone="holo">Shift T+{{ shift() }}s</ef-badge>
+    </div>
+  </header>
+
+  @if (overload() && !gridAlertClosed()) {
+    <div class="alerts">
+      <ef-alert
+        tone="danger"
+        title="Grid overload"
+        [dismissible]="true"
+        [closed]="gridAlertClosed()"
+        (closedChange)="gridAlertClosed.set($event)"
+      >
+        Draw {{ draw() }} exceeds capacity {{ capacity() }}. Every line is stalled — install a generator or take a
+        line offline.
+      </ef-alert>
+    </div>
+  }
+
+  @if (starving() && !feedAlertClosed()) {
+    <div class="alerts">
+      <ef-alert
+        tone="warn"
+        title="Input starvation"
+        [dismissible]="true"
+        [closed]="feedAlertClosed()"
+        (closedChange)="feedAlertClosed.set($event)"
+      >
+        A line has no feedstock. Buy ore or switch the line over to fabrication.
+      </ef-alert>
+    </div>
+  }
+
+  <div class="stat-grid">
+    <ef-stat label="Credits" [value]="credits()" hint="Available budget" />
+    <ef-stat label="Ore" [value]="ore()" hint="Raw feedstock" />
+    <ef-stat label="Ingots" [value]="ingots()" hint="Smelted stock" />
+    <ef-stat label="Plates" [value]="plates()" hint="Finished goods" />
+  </div>
+
+  <ef-panel eyebrow="01 · Control" heading="Shift control">
+    <div class="actions">
+      <ef-button [variant]="running() ? 'danger' : 'primary'" (click)="toggleShift()">
+        {{ running() ? 'Halt shift' : 'Resume shift' }}
+      </ef-button>
+      <ef-button [disabled]="!stockValue()" (click)="sellStock()">Sell stock · {{ stockValue() }} cr</ef-button>
+      <ef-button (click)="buyOre()">Buy {{ oreBatch }} ore · {{ oreCost }} cr</ef-button>
+      <ef-switch label="Auto-sell output" [checked]="autoSell()" (checkedChange)="autoSell.set($event)" />
+    </div>
+
+    <ef-divider label="Grid" />
+
+    <ef-progress
+      label="Grid load"
+      [value]="draw()"
+      [max]="capacity()"
+      [tone]="overload() ? 'danger' : 'originium'"
+    />
+    <p class="note">
+      {{ draw() }} / {{ capacity() }} power draw · {{ generators() }} generator(s) online · {{ ingots() + plates() }}
+      units in stock
+    </p>
+
+    <div class="actions spaced">
+      <ef-button variant="primary" [disabled]="!canBuildLine()" (click)="buildOpen.set(true)">
+        Commission line · {{ lineCost }} cr
+      </ef-button>
+      <ef-button [disabled]="!canInstallGenerator()" (click)="installGenerator()">
+        Install generator · {{ generatorCost }} cr
+      </ef-button>
+    </div>
+  </ef-panel>
+
+  <ef-panel eyebrow="02 · Floor" heading="Production lines">
+    <div class="lines">
+      @for (line of lines(); track line.id) {
+        <article class="line" [class.offline]="!line.active">
+          <header class="line-head">
+            <span class="line-code">Line {{ lineCode(line.id) }}</span>
+            <ef-badge [tone]="stateTone(lineState(line))" [solid]="lineState(line) === 'running'">
+              {{ lineState(line) }}
+            </ef-badge>
+          </header>
+
+          <ef-select
+            label="Process"
+            [options]="recipeOptions"
+            [value]="line.recipe"
+            (valueChange)="setRecipe(line.id, $any($event))"
+          />
+
+          <div class="line-controls">
+            <ef-stepper
+              [label]="'Line ' + lineCode(line.id) + ' level'"
+              [min]="1"
+              [max]="maxLevel"
+              [value]="line.level"
+              (valueChange)="setLevel(line.id, $event)"
+            />
+            <ef-switch label="Online" [checked]="line.active" (checkedChange)="toggleLine(line.id, $event)" />
+          </div>
+
+          <footer class="line-foot">
+            <span class="draw">draw {{ lineDraw(line) }} · lvl {{ line.level }}</span>
+            <ef-button size="sm" [disabled]="line.level >= maxLevel" (click)="upgrade(line.id)">
+              Upgrade · {{ upgradeCost(line) }} cr
+            </ef-button>
+          </footer>
+        </article>
+      }
+    </div>
+    <p class="note">{{ lines().length }} / {{ maxLines }} bays commissioned · each level doubles throughput and draw</p>
+  </ef-panel>
+
+  <ef-panel eyebrow="03 · Log" heading="Shift log">
+    <ef-table [columns]="logColumns" [rows]="logs()" emptyMessage="No events yet — run the shift." />
+  </ef-panel>
+</div>
+
+<ef-dialog title="Commission production line" [open]="buildOpen()" (openChange)="buildOpen.set($event)">
+  <p>
+    A new smelting line costs {{ lineCost }} credits and draws 6 power at level 1. It converts 1 ore into 2 ingots per
+    second.
+  </p>
+  <div dialog-footer>
+    <ef-button (click)="buildOpen.set(false)">Cancel</ef-button>
+    <ef-button variant="primary" [disabled]="!canBuildLine()" (click)="buildLine()">Commission</ef-button>
+  </div>
+</ef-dialog>

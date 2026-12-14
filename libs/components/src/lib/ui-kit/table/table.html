@@ -1,0 +1,24 @@
+@if (rows().length) {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          @for (column of columns(); track column.key) {
+            <th [attr.align]="column.align ?? 'left'">{{ column.label }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+          <tr (click)="onRowClick(row)" (keydown.enter)="onRowClick(row)" tabindex="0">
+            @for (column of columns(); track column.key) {
+              <td [attr.align]="column.align ?? 'left'">{{ cellValue(row, column.key) }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <p class="empty">{{ emptyMessage() }}</p>
+}

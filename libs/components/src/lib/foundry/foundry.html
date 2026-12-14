@@ -1,0 +1,343 @@
+<div class="foundry-root">
+  <canvas #mapCanvas class="map-canvas" aria-label="Foundry map"></canvas>
+
+  <!-- Floating HUD: identity, shift state and the toggles that open each output -->
+  <div class="hud">
+    <div class="hud-group">
+      <h1 class="hud-title">Foundry</h1>
+      <ef-badge [tone]="running() ? 'originium' : 'amber'" [solid]="running()">
+        {{ running() ? 'Running' : 'Paused' }}
+      </ef-badge>
+      <ef-badge tone="holo">Tick T+{{ tick() }}</ef-badge>
+      <ef-badge [tone]="exportDone() >= exportRequired() ? 'ok' : 'amber'" solid>
+        Export {{ exportDone() }}/{{ exportRequired() }}
+      </ef-badge>
+      <ef-switch label="Running" [checked]="running()" (checkedChange)="toggleRunning()" />
+    </div>
+    <div class="hud-group">
+      <ef-button
+        size="sm"
+        [class.active]="buildMenuOpen()"
+        efTooltip="Open the build menu (B)"
+        (click)="toggleBuildMenu()"
+      >
+        Build · B
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="statsOpen()"
+        efTooltip="Show production outputs"
+        (click)="toggleStats()"
+      >
+        Outputs
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="exportOpen()"
+        efTooltip="Show the export demand and progress"
+        (click)="toggleExport()"
+      >
+        Export
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="logOpen()"
+        efTooltip="Show the production log"
+        (click)="toggleLog()"
+      >
+        Log
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="labelsOpen()"
+        efTooltip="Show the map label options"
+        (click)="toggleLabels()"
+      >
+        Labels
+      </ef-button>
+      <ef-button size="sm" (click)="helpOpen.set(true)">Help</ef-button>
+    </div>
+  </div>
+
+  <!-- Controls banner: floats over the map and fades away on its own -->
+  <div class="toast">
+    <ef-alert
+      tone="info"
+      title="Controls"
+      [dismissible]="true"
+      [closed]="!controlsVisible()"
+      (closedChange)="controlsVisible.set(!$event)"
+    >
+      Press <strong>B</strong> for the build menu, click the map to place, <strong>R</strong> rotates the belt.
+      Mine ore, pump water and gas, refine ore into ingots, fabricate components, smelt alloys and assemble advanced
+      components.
+    </ef-alert>
+  </div>
+
+  <!-- Build menu — hidden until B (or the Build button) opens it -->
+  @if (buildMenuOpen()) {
+    <div class="float build-menu">
+      <ef-panel eyebrow="Build" heading="Construction">
+        <div class="tab-icons" role="tablist" aria-label="Construction categories">
+          @for (tab of buildTabs; track tab.id) {
+            <ef-button
+              size="sm"
+              [class.active]="buildTab() === tab.id"
+              [efTooltip]="tab.label"
+              efTooltipPosition="top"
+              (click)="buildTab.set(tab.id)"
+            >
+              <span class="tab-icon" aria-hidden="true">{{ tab.icon }}</span>
+              <span class="sr-only">{{ tab.label }}</span>
+            </ef-button>
+          }
+        </div>
+
+        @if (buildTab() === 'extraction') {
+          <div class="build-grid">
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'miner'"
+              efTooltip="Miner — place on an ore deposit. Mines iron, copper or titanium ore."
+              (click)="setTool('miner')"
+            >
+              Miner
+            </ef-button>
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'water-pump'"
+              efTooltip="Water pump — place on a water tile."
+              (click)="setTool('water-pump')"
+            >
+              Water pump
+            </ef-button>
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'gas-pump'"
+              efTooltip="Gas pump — place on a gas vent."
+              (click)="setTool('gas-pump')"
+            >
+              Gas pump
+            </ef-button>
+          </div>
+        }
+        @if (buildTab() === 'refining') {
+          <div class="build-grid">
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'smelter'"
+              efTooltip="Smelter — 1 ore + 1 water → 1 ingot."
+              (click)="setTool('smelter')"
+            >
+              Smelter
+            </ef-button>
+          </div>
+        }
+        @if (buildTab() === 'fabrication') {
+          <div class="build-grid">
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'fabricator'"
+              efTooltip="Fabricator — 1 iron ingot + 1 copper ingot → 1 component."
+              (click)="setTool('fabricator')"
+            >
+              Fabricator
+            </ef-button>
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'foundry'"
+              efTooltip="Alloy foundry — 1 iron ingot + 1 titanium ingot + 1 gas → 1 alloy."
+              (click)="setTool('foundry')"
+            >
+              Alloy foundry
+            </ef-button>
+            <ef-button
+              variant="primary"
+              [class.active]="tool() === 'assembler'"
+              efTooltip="Assembler — 1 component + 1 alloy → 1 advanced component."
+              (click)="setTool('assembler')"
+            >
+              Assembler
+            </ef-button>
+          </div>
+        }
+      </ef-panel>
+    </div>
+  }
+
+  <!-- Tools bar — belt, select, demolish and logistics tiles stay on screen at all times -->
+  <div class="tools-bar">
+    <ef-button
+      variant="secondary"
+      [class.active]="tool() === 'belt'"
+      efTooltip="Conveyor belt — click a start cell, then an end cell, to lay a line. R rotates."
+      (click)="setTool('belt')"
+    >
+      Belt → {{ dirNames[beltDir()] }}
+    </ef-button>
+    <ef-button
+      variant="secondary"
+      [class.active]="tool() === 'select'"
+      efTooltip="Select a building to inspect it."
+      (click)="setTool('select')"
+    >
+      Select
+    </ef-button>
+    <ef-button
+      variant="danger"
+      [class.active]="tool() === 'demolish'"
+      efTooltip="Demolish a building or belt."
+      (click)="setTool('demolish')"
+    >
+      Demolish
+    </ef-button>
+    <ef-button
+      variant="primary"
+      [class.active]="tool() === 'export-depot'"
+      efTooltip="Export depot — ships any item delivered to it toward the export demand."
+      (click)="setTool('export-depot')"
+    >
+      Export depot
+    </ef-button>
+    <ef-button
+      variant="secondary"
+      [class.active]="tool() === 'splitter'"
+      efTooltip="Splitter — branches the flow to three belts (forward and both sides), alternating."
+      (click)="setTool('splitter')"
+    >
+      Splitter
+    </ef-button>
+    <ef-button
+      variant="secondary"
+      [class.active]="tool() === 'merger'"
+      efTooltip="Merger — combines two belts feeding into it into one output."
+      (click)="setTool('merger')"
+    >
+      Merger
+    </ef-button>
+    <ef-button
+      variant="secondary"
+      [class.active]="tool() === 'cross'"
+      efTooltip="Cross — lets two perpendicular belt lines cross at a single tile."
+      (click)="setTool('cross')"
+    >
+      Cross
+    </ef-button>
+  </div>
+
+  <!-- Map labels — what the letter markers on items mean, toggled from the HUD -->
+  @if (labelsOpen()) {
+    <div class="float labels-panel">
+      <ef-panel eyebrow="Map" heading="Map labels">
+        <p class="note labels-explain">
+          Every item on the map is drawn as a coloured dot with a letter so you can tell it apart at a
+          glance. These switches hide or show the letters for each group — turn a group off to declutter
+          a busy belt, or on to read what is flowing.
+        </p>
+        <div class="chip-row">
+          <ef-chip [selected]="labels().ores" (selectedChange)="toggleLabel('ores', $event)">Ores</ef-chip>
+          <ef-chip [selected]="labels().fluids" (selectedChange)="toggleLabel('fluids', $event)">Fluids</ef-chip>
+          <ef-chip [selected]="labels().ingots" (selectedChange)="toggleLabel('ingots', $event)">Ingots</ef-chip>
+          <ef-chip [selected]="labels().parts" (selectedChange)="toggleLabel('parts', $event)">Parts</ef-chip>
+        </div>
+      </ef-panel>
+    </div>
+  }
+
+  <!-- Production outputs — opened from the HUD -->
+  @if (statsOpen()) {
+    <div class="float outputs-panel">
+      <ef-panel eyebrow="Outputs" heading="Production">
+        <div class="stat-grid">
+          <ef-stat label="Advanced components" [value]="advancedCount()" hint="End-game parts" />
+          <ef-stat label="Alloys" [value]="alloyCount()" hint="Iron + titanium + gas" />
+          <ef-stat label="Components" [value]="componentCount()" hint="Iron + copper ingots" />
+          <ef-stat label="Ingots" [value]="ingotCount()" hint="Refined ore" />
+        </div>
+      </ef-panel>
+    </div>
+  }
+
+  <!-- Export demand — the counter for items required for export -->
+  @if (exportOpen()) {
+    <div class="float export-panel">
+      <ef-panel eyebrow="Export" heading="Export demand">
+        <div class="export-list">
+          @for (row of exportRows(); track row.kind) {
+            <div class="export-row">
+              <ef-progress
+                [label]="row.label"
+                [value]="row.done"
+                [max]="row.required"
+                [tone]="row.done >= row.required ? 'holo' : 'originium'"
+              />
+              <span class="export-count">
+                {{ row.done }} / {{ row.required }}
+                @if (row.remaining > 0) {
+                  · {{ row.remaining }} to go
+                } @else {
+                  · complete
+                }
+              </span>
+            </div>
+          }
+        </div>
+      </ef-panel>
+    </div>
+  }
+
+  <!-- Production log — floating and toggleable -->
+  @if (logOpen()) {
+    <div class="float log-panel">
+      <ef-panel eyebrow="Log" heading="Production log">
+        <ef-table [columns]="logColumns" [rows]="logs()" emptyMessage="No events yet — run the colony." />
+      </ef-panel>
+    </div>
+  }
+
+  <!-- Selected building defaults — floats in whenever a machine is selected -->
+  @if (selectedInfo(); as info) {
+    <div class="float selection-panel">
+      <ef-panel eyebrow="Selection" [heading]="info.label">
+        <div class="selection">
+          <header class="selection-head">
+            <span class="selection-coord">{{ info.coord }}</span>
+            <ef-badge [tone]="info.tone" [solid]="info.status === 'running'">{{ info.status }}</ef-badge>
+          </header>
+          @if (info.ore) {
+            <p class="note">Ore: {{ info.ore }}</p>
+          }
+          @if (info.fluid) {
+            <p class="note">Fluid: {{ info.fluid }}</p>
+          }
+          @if (info.duration > 0) {
+            <ef-progress
+              label="Process"
+              [value]="info.progress"
+              [max]="info.duration"
+              [tone]="info.status === 'blocked' ? 'danger' : 'originium'"
+            />
+          }
+          <p class="note">Buffer: {{ info.buffer }}</p>
+        </div>
+      </ef-panel>
+    </div>
+  }
+</div>
+
+<ef-dialog title="How to play Foundry" [open]="helpOpen()" (openChange)="helpOpen.set($event)">
+  <ol class="help-list">
+    <li>Press <strong>B</strong> to open the build menu, then click the map to place a building or belt.</li>
+    <li>Mine ore: place a <strong>Miner</strong> on an iron, copper or titanium deposit.</li>
+    <li>Pump fluids: place a <strong>Water pump</strong> on water and a <strong>Gas pump</strong> on a gas vent.</li>
+    <li>Carry items with <strong>conveyor belts</strong> — belts feed buildings that accept the item.</li>
+    <li>Refine: a <strong>Smelter</strong> turns 1 ore + 1 water into 1 ingot.</li>
+    <li>Fabricate: a <strong>Fabricator</strong> turns iron + copper ingots into components.</li>
+    <li>Alloy: an <strong>Alloy foundry</strong> turns iron + titanium ingots + gas into alloy.</li>
+    <li>Assemble: an <strong>Assembler</strong> turns a component + alloy into an advanced component.</li>
+    <li>Press <strong>R</strong> to rotate the belt direction; <strong>Esc</strong> returns to the Select tool.</li>
+  </ol>
+  <div dialog-footer>
+    <ef-button variant="primary" (click)="helpOpen.set(false)">Got it</ef-button>
+  </div>
+</ef-dialog>

@@ -1,0 +1,21 @@
+<section class="panel" [class.accent]="accent()">
+  @if (heading() || eyebrow()) {
+    <header class="panel-header">
+      <div class="titles">
+        @if (eyebrow()) {
+          <span class="eyebrow">{{ eyebrow() }}</span>
+        }
+        @if (heading()) {
+          <h2 class="heading">{{ heading() }}</h2>
+        }
+      </div>
+      <div class="panel-actions">
+        <ng-content select="[panel-actions]"></ng-content>
+      </div>
+    </header>
+  }
+  <div class="panel-body" [class.padded]="padded()">
+    <ng-content></ng-content>
+  </div>
+  <ng-content select="[panel-footer]"></ng-content>
+</section>

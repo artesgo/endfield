@@ -1,0 +1,21 @@
+<div class="progress">
+  @if (label() || showValue()) {
+    <div class="meta">
+      <span class="label">{{ label() }}</span>
+      @if (showValue()) {
+        <span class="value">{{ displayPercent() }}%</span>
+      }
+    </div>
+  }
+  <div
+    class="track"
+    [class]="tone()"
+    role="progressbar"
+    [attr.aria-label]="label() || null"
+    [attr.aria-valuenow]="value()"
+    [attr.aria-valuemin]="0"
+    [attr.aria-valuemax]="max()"
+  >
+    <span class="fill" [style.width.%]="percent()"></span>
+  </div>
+</div>

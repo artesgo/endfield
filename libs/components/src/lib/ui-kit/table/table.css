@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+th {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+td {
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+tbody tr {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+tbody tr:hover,
+tbody tr:focus-visible {
+  background: rgba(69, 231, 210, 0.07);
+  outline: none;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+.empty {
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px dashed var(--line);
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-align: center;
+}

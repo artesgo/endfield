@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.tab {
+  position: relative;
+  padding: 0.65rem 1rem;
+  background: transparent;
+  border: none;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+.tab:hover:not(:disabled) {
+  color: var(--ink-dim);
+  background: rgba(69, 231, 210, 0.05);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--originium);
+  outline-offset: -2px;
+}
+.tab.active {
+  color: var(--ink);
+}
+.tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: -1px;
+  height: 2px;
+  background: var(--holo);
+}
+.tab:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

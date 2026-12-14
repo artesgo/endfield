@@ -1,0 +1,68 @@
+:host {
+  display: block;
+}
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--originium);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.mark {
+  flex: 0 0 auto;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: 0.35rem;
+  background: var(--originium);
+  rotate: 45deg;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.title {
+  color: var(--ink);
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+}
+.message {
+  color: var(--ink-dim);
+  font-size: 0.82rem;
+}
+.close {
+  margin-left: auto;
+  padding: 0 0.2rem;
+  background: none;
+  border: none;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover {
+  color: var(--ink);
+}
+.success {
+  border-left-color: var(--ok);
+}
+.success .mark {
+  background: var(--ok);
+}
+.warn {
+  border-left-color: var(--holo-amber);
+}
+.warn .mark {
+  background: var(--holo-amber);
+}
+.danger {
+  border-left-color: var(--warn);
+}
+.danger .mark {
+  background: var(--warn);
+}

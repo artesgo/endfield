@@ -1,0 +1,33 @@
+:host {
+  display: block;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+.line {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.divider.vertical {
+  flex-direction: column;
+  width: auto;
+  height: 100%;
+  align-self: stretch;
+}
+.divider.vertical .line {
+  width: 1px;
+  height: auto;
+  flex: 1;
+}

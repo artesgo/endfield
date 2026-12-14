@@ -125,6 +125,15 @@ ef-map {
   color: #0a0e14;
 }
 
+.nav-kit {
+  border-color: rgba(169, 139, 255, 0.5);
+  color: var(--holo-violet);
+}
+.nav-kit:hover {
+  border-color: var(--holo-violet);
+  color: var(--ink);
+}
+
 .bottom {
   margin-top: 1.25rem;
   text-align: center;

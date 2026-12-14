@@ -1,0 +1,68 @@
+:host {
+  display: block;
+}
+.checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.box {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.12rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.box svg {
+  width: 0.7rem;
+  height: 0.6rem;
+  fill: none;
+  stroke: #0a0e14;
+  stroke-width: 2;
+  stroke-linecap: square;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+input:checked + .box {
+  background: var(--originium);
+  border-color: var(--originium);
+}
+input:checked + .box svg {
+  opacity: 1;
+}
+input:focus-visible + .box {
+  outline: 2px solid var(--originium);
+  outline-offset: 2px;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.label {
+  color: var(--ink-dim);
+  font-size: 0.88rem;
+}
+.hint {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

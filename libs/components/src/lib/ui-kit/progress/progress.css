@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-dim);
+}
+.value {
+  color: var(--originium);
+}
+.track {
+  position: relative;
+  height: 0.45rem;
+  background: var(--surface-3);
+  border: 1px solid var(--line-soft);
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--originium);
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.holo .fill {
+  background: var(--holo);
+}
+.amber .fill {
+  background: var(--holo-amber);
+}
+.danger .fill {
+  background: var(--warn);
+}

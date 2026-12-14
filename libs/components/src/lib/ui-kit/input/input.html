@@ -1,0 +1,25 @@
+<div class="field" [class.invalid]="!!error()">
+  @if (label()) {
+    <label class="label" [for]="controlId()">
+      {{ label() }}
+      @if (required()) {
+        <span class="required" aria-hidden="true">*</span>
+      }
+    </label>
+  }
+  <input
+    [id]="controlId()"
+    [type]="type()"
+    [value]="value()"
+    [placeholder]="placeholder()"
+    [autocomplete]="autocomplete()"
+    [disabled]="disabled()"
+    [required]="required()"
+    [attr.aria-invalid]="error() ? 'true' : null"
+    [attr.aria-describedby]="error() || hint() ? helpId() : null"
+    (input)="onInput($event)"
+  />
+  @if (error() || hint()) {
+    <p class="help" [id]="helpId()" [class.error]="!!error()">{{ error() || hint() }}</p>
+  }
+</div>

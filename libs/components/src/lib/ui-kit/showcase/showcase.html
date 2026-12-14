@@ -1,0 +1,231 @@
+<div class="page">
+  <header class="masthead">
+    <div class="masthead-edge" aria-hidden="true"></div>
+    <div>
+      <span class="eyebrow">Artesgo · Interface System</span>
+      <h1>Originium UI Kit</h1>
+    </div>
+    <div class="masthead-actions">
+      <ef-badge tone="originium">v0.1</ef-badge>
+      <ef-badge tone="holo" solid>Holographic</ef-badge>
+    </div>
+  </header>
+
+  <p class="intro">
+    Angular standalone components in the Essence map view language: gunmetal surfaces, prismatic edges, angular cuts,
+    and mono instrumentation labels. Every control is keyboard reachable and token driven.
+  </p>
+
+  <ef-panel eyebrow="01 · Actions" heading="Buttons, chips & status">
+    <div class="actions">
+      <ef-button variant="primary">Deploy</ef-button>
+      <ef-button>Secondary</ef-button>
+      <ef-button variant="ghost">Ghost</ef-button>
+      <ef-button variant="danger">Abort</ef-button>
+      <ef-button [loading]="true">Syncing</ef-button>
+      <ef-button [disabled]="true">Locked</ef-button>
+    </div>
+
+    <div class="actions">
+      <ef-button size="sm">Small</ef-button>
+      <ef-button size="md">Medium</ef-button>
+      <ef-button size="lg">Large</ef-button>
+      <ef-button [block]="true" class="wide">Full width</ef-button>
+    </div>
+
+    <ef-divider label="Selection" />
+
+    <div class="chips">
+      <ef-chip [selected]="chipAssault()" (selectedChange)="chipAssault.set($event)">assault</ef-chip>
+      <ef-chip [selected]="chipFlow()" (selectedChange)="chipFlow.set($event)">flow</ef-chip>
+      <ef-chip [selected]="chipTwilight()" (selectedChange)="chipTwilight.set($event)">twilight</ef-chip>
+      <ef-chip [disabled]="true">locked</ef-chip>
+    </div>
+
+    <div class="badges">
+      <ef-badge>neutral</ef-badge>
+      <ef-badge tone="originium">originium</ef-badge>
+      <ef-badge tone="holo">holo</ef-badge>
+      <ef-badge tone="amber">amber</ef-badge>
+      <ef-badge tone="danger">danger</ef-badge>
+      <ef-badge tone="ok" solid>ok</ef-badge>
+    </div>
+  </ef-panel>
+
+  <ef-panel eyebrow="02 · Inputs" heading="Field instrumentation">
+    <div class="input-grid">
+      <ef-input
+        label="Weapon"
+        placeholder="Search the arsenal"
+        hint="Typeahead matches partial names."
+        [value]="weapon()"
+        (valueChange)="weapon.set($event)"
+      />
+      <ef-select
+        label="Secondary lock"
+        [options]="secondaryOptions"
+        [value]="secondary()"
+        (valueChange)="secondary.set($event)"
+      />
+      <ef-search
+        label="Quick search"
+        placeholder="Search weapons..."
+        [options]="searchOptions"
+        [value]="search()"
+        (valueChange)="search.set($event)"
+      />
+      <ef-input label="Required field" error="A designation is required." [required]="true" />
+    </div>
+
+    <ef-divider label="Toggles" />
+
+    <div class="toggle-grid">
+      <ef-checkbox
+        label="Notify on drop"
+        hint="Pushes a message when a target weapon is found."
+        [checked]="notify()"
+        (checkedChange)="notify.set($event)"
+      />
+      <ef-switch label="Hide 5★ gear" [checked]="hideFives()" (checkedChange)="hideFives.set($event)" />
+      <div class="owned">
+        <span class="owned-label">Owned copies</span>
+        <ef-stepper label="Owned copies" [min]="0" [max]="10" [value]="owned()" (valueChange)="owned.set($event)" />
+      </div>
+    </div>
+  </ef-panel>
+
+  <ef-panel eyebrow="03 · Data display" heading="Readouts & records">
+    <div class="stat-grid">
+      <ef-stat label="Weapons mapped" value="128" delta="+12" trend="up" hint="Across 14 operations" />
+      <ef-stat label="Farm routes" value="14" delta="stable" trend="flat" hint="All sectors covered" />
+      <ef-stat label="Missing intel" value="3" delta="-2" trend="down" hint="Since last sweep" />
+    </div>
+
+    <ef-divider label="Table" />
+
+    <div class="table-head">
+      <span class="table-note">Row click emits the record. Enter also works.</span>
+      @if (selectedRow()) {
+        <ef-badge tone="originium">selected · {{ selectedRow() }}</ef-badge>
+      }
+    </div>
+
+    <ef-table
+      [columns]="columns"
+      [rows]="rows"
+      emptyMessage="No weapons match the current locks."
+      (rowClick)="selectedRow.set($any($event).name.toString())"
+    />
+
+    <ef-divider label="Tabs" />
+
+    <ef-tabs
+      label="Weapon details"
+      [tabs]="tabs"
+      [active]="activeTab()"
+      (activeChange)="activeTab.set($event)"
+    />
+
+    <div class="tab-panel">
+      @switch (activeTab()) {
+        @case ('overview') {
+          <p>Overview: the kit keeps the essence view's compact table rhythm and reveals secondary detail on demand.</p>
+        }
+        @case ('loadout') {
+          <p>Loadout: combine primary locks, secondary boosts, and skill tags into a farm route.</p>
+        }
+      }
+    </div>
+  </ef-panel>
+
+  <ef-panel eyebrow="04 · Feedback" heading="State & progress">
+    <div class="feedback-grid">
+      <div class="stack">
+        <ef-alert
+          tone="success"
+          title="Sweep complete"
+          [dismissible]="true"
+          [closed]="alertClosed()"
+          (closedChange)="alertClosed.set($event)"
+        >
+          128 weapons indexed and 14 routes recalculated.
+        </ef-alert>
+        <ef-alert tone="warn" title="Locks active">
+          Three primary locks can hide valid farm routes.
+        </ef-alert>
+        <ef-alert tone="danger" title="Storage blocked">
+          Ownership counts are session only until storage is available.
+        </ef-alert>
+        @if (alertClosed()) {
+          <ef-button size="sm" (click)="alertClosed.set(false)">Restore alert</ef-button>
+        }
+      </div>
+
+      <div class="stack">
+        <ef-progress label="Route coverage" [value]="progress()" />
+        <ef-progress label="Signal integrity" [value]="86" tone="holo" />
+        <ef-progress label="Thermal load" [value]="34" tone="amber" [showValue]="false" />
+        <ef-divider label="Stepper drives progress" />
+        <ef-stepper label="Route coverage" [min]="0" [max]="100" [value]="progress()" (valueChange)="progress.set($event)" />
+      </div>
+    </div>
+
+    <ef-divider label="Loading" />
+
+    <div class="skeletons">
+      <ef-skeleton width="42%" height="0.9rem" />
+      <ef-skeleton width="72%" height="0.9rem" />
+      <ef-skeleton variant="block" height="4rem" />
+      <div class="skeleton-row">
+        <ef-skeleton variant="circle" width="2.2rem" height="2.2rem" />
+        <ef-skeleton width="30%" height="0.9rem" />
+      </div>
+    </div>
+
+    <ef-divider label="Empty" />
+
+    <ef-empty title="No route selected" message="Choose a weapon from the table to project its farm route.">
+      <ef-button size="sm" variant="primary">Auto-select</ef-button>
+    </ef-empty>
+  </ef-panel>
+
+  <ef-panel eyebrow="05 · Overlay" heading="Dialog & tooltip">
+    <div class="actions">
+      <ef-button variant="primary" (click)="dialogOpen.set(true)">Open briefing</ef-button>
+      <ef-button
+        efTooltip="Prismatic edge: the holographic signature."
+        efTooltipPosition="right"
+      >
+        Hover for intel
+      </ef-button>
+      <ef-button
+        efTooltip="Bottom placement"
+        efTooltipPosition="bottom"
+        variant="ghost"
+      >
+        Alternate anchor
+      </ef-button>
+    </div>
+  </ef-panel>
+
+  <footer class="footer">
+    <span>Originium UI Kit</span>
+    <span class="footer-dim">artesgo-efui · standalone Angular components</span>
+  </footer>
+</div>
+
+<ef-dialog
+  title="Operation briefing"
+  size="md"
+  [open]="dialogOpen()"
+  (openChange)="dialogOpen.set($event)"
+>
+  <p>
+    The kit reuses the Essence map view's instrument-panel language: cut corners, holographic rules, mono readouts, and
+    a calibration accent reserved for live targets.
+  </p>
+  <div dialog-footer>
+    <ef-button (click)="dialogOpen.set(false)">Cancel</ef-button>
+    <ef-button variant="primary" (click)="dialogOpen.set(false)">Confirm route</ef-button>
+  </div>
+</ef-dialog>

@@ -1,0 +1,12 @@
+<div
+  class="divider"
+  [class.vertical]="vertical()"
+  role="separator"
+  [attr.aria-orientation]="vertical() ? 'vertical' : 'horizontal'"
+>
+  <span class="line"></span>
+  @if (label()) {
+    <span class="label">{{ label() }}</span>
+    <span class="line"></span>
+  }
+</div>

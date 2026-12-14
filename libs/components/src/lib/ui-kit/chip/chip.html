@@ -1,0 +1,10 @@
+<button
+  type="button"
+  class="chip"
+  [class.selected]="selected()"
+  [disabled]="disabled()"
+  [attr.aria-pressed]="selected()"
+  (click)="toggle()"
+>
+  <ng-content></ng-content>
+</button>

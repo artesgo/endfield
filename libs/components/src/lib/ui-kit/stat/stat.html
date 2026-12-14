@@ -1,0 +1,12 @@
+<div class="stat">
+  <span class="label">{{ label() }}</span>
+  <div class="row">
+    <span class="value">{{ value() }}</span>
+    @if (delta()) {
+      <span class="delta" [class]="trend()">{{ delta() }}</span>
+    }
+  </div>
+  @if (hint()) {
+    <span class="hint">{{ hint() }}</span>
+  }
+</div>

@@ -27,6 +27,7 @@
           }
         ],
         "styles": [
+          "libs/components/src/lib/ui-kit/theme.css",
           "apps/shop/src/styles.css"
         ],
         "server": "apps/shop/src/main.server.ts",

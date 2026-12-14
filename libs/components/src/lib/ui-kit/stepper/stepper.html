@@ -1,0 +1,9 @@
+<div class="stepper" [class.disabled]="disabled()" role="group" [attr.aria-label]="label()">
+  <button type="button" class="control" [disabled]="disabled() || atMin()" [attr.aria-label]="'Decrease ' + label()" (click)="decrement()">
+    −
+  </button>
+  <span class="value" aria-live="polite">{{ value() }}</span>
+  <button type="button" class="control" [disabled]="disabled() || atMax()" [attr.aria-label]="'Increase ' + label()" (click)="increment()">
+    +
+  </button>
+</div>

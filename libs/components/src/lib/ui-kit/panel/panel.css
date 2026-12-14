@@ -1,0 +1,60 @@
+:host {
+  display: block;
+}
+.panel {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  /* Keep tooltips and overlays visible; the holo edge is positioned, not clipped. */
+  overflow: visible;
+}
+.panel.accent::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--holo);
+  opacity: 0.7;
+}
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+.titles {
+  min-width: 0;
+}
+.eyebrow {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--originium);
+}
+.heading {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+.panel-body {
+  padding: 0;
+}
+.panel-body.padded {
+  padding: 1.25rem;
+}

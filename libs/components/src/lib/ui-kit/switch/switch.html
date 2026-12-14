@@ -1,0 +1,14 @@
+<label class="switch" [class.disabled]="disabled()">
+  <input
+    type="checkbox"
+    role="switch"
+    [checked]="checked()"
+    [disabled]="disabled()"
+    [attr.aria-checked]="checked()"
+    (change)="onChange($event)"
+  />
+  <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+  @if (label()) {
+    <span class="label">{{ label() }}</span>
+  }
+</label>

@@ -1,0 +1,18 @@
+@if (open()) {
+  <div class="backdrop" tabindex="-1" (click)="onBackdrop($event)" (keydown.enter)="onBackdrop($event)">
+    <section
+      class="dialog"
+      [class]="size()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="title() || null"
+    >
+      <header class="header">
+        <h2 class="title">{{ title() }}</h2>
+        <button type="button" class="close" aria-label="Close dialog" (click)="close()">×</button>
+      </header>
+      <div class="body"><ng-content></ng-content></div>
+      <footer class="footer"><ng-content select="[dialog-footer]"></ng-content></footer>
+    </section>
+  </div>
+}

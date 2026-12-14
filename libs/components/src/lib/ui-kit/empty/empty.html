@@ -1,0 +1,8 @@
+<div class="empty">
+  <span class="glyph" aria-hidden="true">◇</span>
+  <h3 class="title">{{ title() }}</h3>
+  @if (message()) {
+    <p class="message">{{ message() }}</p>
+  }
+  <div class="action"><ng-content></ng-content></div>
+</div>

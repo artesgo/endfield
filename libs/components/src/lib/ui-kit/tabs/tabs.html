@@ -1,0 +1,16 @@
+<div class="tabs" role="tablist" [attr.aria-label]="label()">
+  @for (tab of tabs(); track tab.id) {
+    <button
+      type="button"
+      class="tab"
+      role="tab"
+      [class.active]="active() === tab.id"
+      [disabled]="tab.disabled"
+      [attr.aria-selected]="active() === tab.id"
+      [attr.tabindex]="active() === tab.id ? 0 : -1"
+      (click)="select(tab)"
+    >
+      {{ tab.label }}
+    </button>
+  }
+</div>

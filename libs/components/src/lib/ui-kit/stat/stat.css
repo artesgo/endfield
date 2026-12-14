@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--originium);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--ink-faint);
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.value {
+  color: var(--ink);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+.delta {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+.delta.up {
+  color: var(--originium);
+}
+.delta.down {
+  color: var(--warn);
+}
+.delta.flat {
+  color: var(--ink-faint);
+}
+.hint {
+  color: var(--ink-faint);
+  font-size: 0.7rem;
+}

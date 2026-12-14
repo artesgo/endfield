@@ -1,0 +1,14 @@
+@if (!closed()) {
+  <div class="alert" [class]="tone()" role="alert">
+    <span class="mark" aria-hidden="true"></span>
+    <div class="content">
+      @if (title()) {
+        <strong class="title">{{ title() }}</strong>
+      }
+      <span class="message"><ng-content></ng-content></span>
+    </div>
+    @if (dismissible()) {
+      <button type="button" class="close" aria-label="Dismiss alert" (click)="dismiss()">×</button>
+    }
+  </div>
+}

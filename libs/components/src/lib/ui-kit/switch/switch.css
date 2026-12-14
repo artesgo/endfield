@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+.switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.track {
+  position: relative;
+  display: block;
+  width: 2.4rem;
+  height: 1.2rem;
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.85rem;
+  height: 0.85rem;
+  background: var(--ink-faint);
+  transition: translate 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+input:checked + .track {
+  background: rgba(69, 231, 210, 0.18);
+  border-color: var(--originium);
+}
+input:checked + .track .thumb {
+  translate: 1.2rem 0;
+  background: var(--originium);
+}
+input:focus-visible + .track {
+  outline: 2px solid var(--originium);
+  outline-offset: 2px;
+}
+.label {
+  color: var(--ink-dim);
+  font-size: 0.88rem;
+}
+.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
