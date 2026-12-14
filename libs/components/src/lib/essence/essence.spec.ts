@@ -143,6 +143,19 @@ describe('Essence', () => {
     expect(shownWeapons().every((weapon) => weapon.star === 6)).toBe(true);
   });
 
+  it('hides owned weapons and reacts to claim changes', () => {
+    component.add(WEAPON_NAME);
+
+    component.hideClaimed.set(true);
+
+    expect(shownWeapons().some((weapon) => weapon.name === WEAPON_NAME)).toBe(false);
+    expect(shownWeapons().every((weapon) => component.storageCount(weapon.name) === 0)).toBe(true);
+
+    component.subtract(WEAPON_NAME);
+
+    expect(shownWeapons().some((weapon) => weapon.name === WEAPON_NAME)).toBe(true);
+  });
+
   it('increments and decrements owned weapons', () => {
     component.add(WEAPON_NAME);
     expect(localStorage.getItem(WEAPON_NAME)).toBe('1');

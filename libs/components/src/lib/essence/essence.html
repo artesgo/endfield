@@ -25,10 +25,9 @@
       </datalist>
     </div>
 
-    @let _hideFives = hideFives();
-    <button (click)="hideFives.set(!_hideFives)" class="toggle" [class.selected]="_hideFives">
-      {{ _hideFives ? 'Show 5★' : 'Hide 5★' }}
-    </button>
+    <ef-switch label="Hide 5★" [checked]="hideFives()" (checkedChange)="hideFives.set($event)" />
+
+    <ef-switch label="Hide owned" [checked]="hideClaimed()" (checkedChange)="hideClaimed.set($event)" />
 
     @let _showAll = showAll();
     <button (click)="showAll.set(!_showAll)" class="toggle" [class.selected]="_showAll">

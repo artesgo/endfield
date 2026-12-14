@@ -2,13 +2,14 @@ import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { EfSwitch } from '../ui-kit/switch/switch';
 import { IPrimary, ISecondary, ISkill } from './essence-model';
 import { essenceMaps } from './maps';
 import { IWeapon, weapons } from './weapons';
 
 @Component({
   selector: 'ef-essence',
-  imports: [FormsModule, NgOptimizedImage],
+  imports: [FormsModule, NgOptimizedImage, EfSwitch],
   templateUrl: './essence.html',
   styleUrl: './essence.css',
 })
@@ -49,12 +50,14 @@ export class Essence {
     'efficacy',
   ]);
   hideFives = signal(false);
+  hideClaimed = signal(false);
   showAll = signal(false);
   selectedPrimaries = signal<IPrimary[]>([]);
   selectedSecondary = signal<ISecondary | null>(null);
   selectedSkill = signal<ISkill | null>(null);
   atLimit = computed(() => this.selectedPrimaries().length >= 3);
   searchTerm = signal('');
+  private claimTick = signal(0);
 
   weaponMap = computed(() => {
     const maps = this.maps();
@@ -86,11 +89,14 @@ export class Essence {
   private matches(weapon: IWeapon) {
     const secondary = this.selectedSecondary();
     const skill = this.selectedSkill();
+    // localStorage is not reactive; claimTick makes the computed recompute after add/subtract.
+    this.claimTick();
     // shortcut: filters by skill/secondary only, ignoring map primaries, matching the per-map table behaviour.
     return (
       (!secondary || weapon.secondary === secondary) &&
       (!skill || weapon.skill === skill) &&
       (!this.hideFives() || weapon.star !== 5) &&
+      (!this.hideClaimed() || this.storageCount(weapon.name) === 0) &&
       (!this.searchTerm() || weapon.name.toLowerCase().includes(this.searchTerm().toLowerCase()))
     );
   }
@@ -103,6 +109,7 @@ export class Essence {
     try {
       const count = localStorage.getItem(name);
       localStorage.setItem(name, count ? (Number.parseInt(count) + 1).toString() : '1');
+      this.claimTick.update((tick) => tick + 1);
     } catch (e) {
       this.noop(e);
     }
@@ -113,6 +120,7 @@ export class Essence {
       const count = localStorage.getItem(name);
       if (count && Number.parseInt(count) > 0) {
         localStorage.setItem(name, (Number.parseInt(count) - 1).toString());
+        this.claimTick.update((tick) => tick + 1);
       }
     } catch (e) {
       this.noop(e);
