@@ -100,6 +100,42 @@ describe('FoundrySim', () => {
     expect(sim.fluidAt(sim.index(1, 1))).toBeNull();
   });
 
+  it('cycles a gate belt throughput in steps of 6 from 0 to 60', () => {
+    const sim = smallSim();
+    const gate = sim.index(1, 1);
+    expect(sim.place(gate, 'gate')).toBe(true);
+    expect(sim.beltKind[gate]).toBe('gate');
+    expect(sim.gateRate[gate]).toBe(60);
+    expect(sim.cycleGateRate(gate)).toBe(true);
+    expect(sim.gateRate[gate]).toBe(0);
+    expect(sim.cycleGateRate(gate)).toBe(true);
+    expect(sim.gateRate[gate]).toBe(6);
+    for (let k = 0; k < 9; k++) sim.cycleGateRate(gate); // 6 → 60
+    expect(sim.gateRate[gate]).toBe(60);
+    sim.cycleGateRate(gate);
+    expect(sim.gateRate[gate]).toBe(0);
+    expect(sim.cycleGateRate(sim.index(0, 0))).toBe(false); // a plain cell is not a gate
+  });
+
+  it('holds items on a closed gate and releases them at the set rate', () => {
+    const sim = smallSim();
+    const gate = sim.index(1, 1);
+    const out = sim.index(2, 1);
+    sim.place(gate, 'gate');
+    sim.place(out, 'belt', 0);
+    sim.gateRate[gate] = 0;
+    sim.items[gate] = 'iron';
+    sim.itemDir[gate] = 0;
+    for (let t = 0; t < 5; t++) sim.advance();
+    expect(sim.items[gate]).toBe('iron'); // rate 0 banks no passes
+    sim.gateRate[gate] = 6; // 6 items/min at 150 ticks/min → one pass every 25 ticks
+    for (let t = 0; t < 24; t++) sim.advance();
+    expect(sim.items[gate]).toBe('iron');
+    sim.advance();
+    expect(sim.items[gate]).toBeNull();
+    expect(sim.items[out]).toBe('iron');
+  });
+
   it('only places a miner on an ore deposit', () => {
     const sim = smallSim();
     sim.terrain[sim.index(0, 0)] = 'iron';

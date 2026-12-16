@@ -223,6 +223,14 @@
     >
       Cross
     </ef-button>
+    <ef-button
+      variant="secondary"
+      [class.active]="tool() === 'gate'"
+      efTooltip="Gate — limits belt throughput to 0–60 items/min in steps of 6. Click with Select to cycle the limit."
+      (click)="setTool('gate')"
+    >
+      Gate
+    </ef-button>
   </div>
 
   <!-- Map labels — what the letter markers on items mean, toggled from the HUD -->

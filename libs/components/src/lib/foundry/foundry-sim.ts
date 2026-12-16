@@ -25,7 +25,7 @@ export type BuildingKind =
   | 'export-depot';
 export type MachineKind = 'smelter' | 'fabricator' | 'foundry' | 'assembler';
 /** Special belt tiles. `null` beltKind means a plain straight belt. */
-export type BeltKind = 'splitter' | 'merger' | 'cross';
+export type BeltKind = 'splitter' | 'merger' | 'cross' | 'gate';
 export type Tool = 'select' | 'demolish' | 'belt' | BeltKind | BuildingKind;
 export type MachineStatus = 'running' | 'starved' | 'blocked';
 
@@ -44,6 +44,12 @@ export const MAP_H = 150;
 export const BUFFER_CAP = 4;
 export const MINER_RATE = 3;
 export const PUMP_RATE = 2;
+
+/** Gate throughput, in items per minute, adjustable in steps of 6 from 0 to 60. */
+export const GATE_STEP = 6;
+export const GATE_MAX = 60;
+/** Ticks per minute — foundry.ts drives one tick every TICK_MS (400) ms. */
+const TICKS_PER_MIN = 60000 / 400;
 
 export const ORES: readonly OreType[] = ['iron', 'copper', 'titanium'];
 
@@ -134,6 +140,10 @@ export class FoundrySim {
    *  item at once — a backed-up belt does not block the crossing belt. */
   readonly items2: (ItemKind | null)[];
   readonly itemDir2: (Dir | null)[];
+  /** Adjustable throughput of gate belts, in items per minute (0..60, step 6). */
+  readonly gateRate: number[];
+  /** Passes a gate belt has banked; an item leaves a gate once this reaches 1. */
+  readonly gateCredit: number[];
   readonly buildings: (Building | null)[];
   readonly produced: Partial<Record<ItemKind, number>> = {};
   /** Items delivered to export depots, per kind — drives the export counter. */
@@ -151,6 +161,8 @@ export class FoundrySim {
     this.itemDir = new Array<Dir | null>(n).fill(null);
     this.items2 = new Array<ItemKind | null>(n).fill(null);
     this.itemDir2 = new Array<Dir | null>(n).fill(null);
+    this.gateRate = new Array<number>(n).fill(GATE_MAX);
+    this.gateCredit = new Array<number>(n).fill(0);
     this.buildings = new Array<Building | null>(n).fill(null);
     this.generate(seed);
   }
@@ -212,6 +224,7 @@ export class FoundrySim {
       case 'splitter':
       case 'merger':
       case 'cross':
+      case 'gate':
         return true;
       case 'miner':
         return this.oreAt(i) !== null;
@@ -232,7 +245,7 @@ export class FoundrySim {
 
   place(i: number, tool: Tool, dir: Dir = 0): boolean {
     if (this.buildings[i]) return false;
-    if (tool === 'belt' || tool === 'splitter' || tool === 'merger' || tool === 'cross') {
+    if (tool === 'belt' || tool === 'splitter' || tool === 'merger' || tool === 'cross' || tool === 'gate') {
       // Auto-cross: if a perpendicular belt already exists here, create a cross tile instead.
       if (tool === 'belt' && this.beltDir[i] !== null && this.beltKind[i] === null) {
         const existing = this.beltDir[i] as Dir;
@@ -245,6 +258,10 @@ export class FoundrySim {
       }
       this.beltDir[i] = dir;
       this.beltKind[i] = tool === 'belt' ? null : tool;
+      if (tool === 'gate') {
+        this.gateRate[i] = GATE_MAX;
+        this.gateCredit[i] = 0;
+      }
       return true;
     }
     if (!this.canPlace(i, tool)) return false;
@@ -254,6 +271,13 @@ export class FoundrySim {
     if (tool === 'water-pump') building.fluid = 'water';
     if (tool === 'gas-pump') building.fluid = 'gas';
     this.buildings[i] = building;
+    return true;
+  }
+
+  /** Step a gate belt's throughput through 0, 6, …, 60, wrapping 60 back to 0. */
+  cycleGateRate(i: number): boolean {
+    if (this.beltKind[i] !== 'gate') return false;
+    this.gateRate[i] = this.gateRate[i] + GATE_STEP > GATE_MAX ? 0 : this.gateRate[i] + GATE_STEP;
     return true;
   }
 
@@ -411,6 +435,10 @@ export class FoundrySim {
         }
       }
     }
+    // Gates bank passes towards their rate limit; an item only leaves when one is banked.
+    for (let i = 0; i < this.items.length; i++) {
+      if (this.beltKind[i] === 'gate') this.gateCredit[i] += this.gateRate[i] / TICKS_PER_MIN;
+    }
     this.moveItems();
   }
 
@@ -433,6 +461,7 @@ export class FoundrySim {
       for (let slot = 0; slot < 2; slot++) {
         const kind = this.itemKindAt(i, slot);
         if (!kind || received.has(i * 2 + slot)) continue;
+        if (this.beltKind[i] === 'gate' && this.gateCredit[i] < 1) continue;
         const outputs = this.outputsOf(i, this.itemDirAt(i, slot));
         // Splitters alternate which output they feed first, so the flow is shared between them.
         const start = outputs.length > 1 ? this.tick % outputs.length : 0;
@@ -465,6 +494,7 @@ export class FoundrySim {
             }
           }
         }
+        if (moved && this.beltKind[i] === 'gate') this.gateCredit[i] -= 1;
       }
     }
   }
@@ -475,6 +505,7 @@ export class FoundrySim {
     const kind = this.itemKindAt(i, slot);
     if (!kind) return false;
     if (this.beltDir[i] === null) return false;
+    if (this.beltKind[i] === 'gate' && this.gateCredit[i] < 1) return false;
     for (const d of this.outputsOf(i, this.itemDirAt(i, slot))) {
       const t = this.neighbor(i, d);
       if (t < 0) continue;

@@ -30,6 +30,7 @@ import {
   DIR_NAMES,
   EXPORT_DEMAND,
   FoundrySim,
+  GATE_MAX,
   ItemKind,
   MachineKind,
   MachineStatus,
@@ -213,6 +214,7 @@ function drawBelt(
   tile: number,
   dir: 0 | 1 | 2 | 3,
   kind: BeltKind | null = null,
+  rate = GATE_MAX,
 ): void {
   ctx.fillStyle = '#232c38';
   ctx.fillRect(px, py, tile, tile);
@@ -238,6 +240,14 @@ function drawBelt(
     drawArrow(ctx, cx, cy, ((dir + 3) % 4) as 0 | 1 | 2 | 3, 7, 4, '#f0c04a');
   } else {
     drawArrow(ctx, cx, cy, dir, 8, 6, '#6ee7f0');
+    if (kind === 'gate') {
+      // The throughput limit is printed on the tile so the setting is visible at a glance.
+      ctx.fillStyle = rate === 0 ? '#e0653a' : '#f0c04a';
+      ctx.font = `bold ${Math.floor(tile * 0.26)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(rate), cx, cy + tile * 0.32);
+    }
     if (kind === 'merger') {
       // Input markers on the two perpendicular edges feed this belt.
       const [dx, dy] = DIR_STEPS[dir];
@@ -337,7 +347,7 @@ export function drawFoundry(
       ctx.fillRect(px, py, tile, tile);
       drawTerrainDetail(ctx, sim.terrain[i], px, py, tile);
       const dir = sim.beltDir[i];
-      if (dir !== null) drawBelt(ctx, px, py, tile, dir, sim.beltKind[i]);
+      if (dir !== null) drawBelt(ctx, px, py, tile, dir, sim.beltKind[i], sim.gateRate[i]);
       const b = sim.buildings[i];
       if (b) drawBuilding(ctx, px, py, tile, b.kind);
       ctx.strokeStyle = 'rgba(255,255,255,0.04)';
@@ -404,7 +414,13 @@ export function drawFoundry(
       // stays visible; the outline above still marks the placement target.
       const gx = px + tile;
       const gy = py + tile;
-      if (view.tool === 'belt' || view.tool === 'splitter' || view.tool === 'merger' || view.tool === 'cross') {
+      if (
+        view.tool === 'belt' ||
+        view.tool === 'splitter' ||
+        view.tool === 'merger' ||
+        view.tool === 'cross' ||
+        view.tool === 'gate'
+      ) {
         drawBelt(ctx, gx, gy, tile, view.beltDir, view.tool === 'belt' ? null : view.tool);
       } else {
         drawBuilding(ctx, gx, gy, tile, view.tool);
@@ -639,12 +655,13 @@ export class Foundry {
   onCellClick(i: number): void {
     const tool = this.tool();
     if (tool === 'select') {
-      this.selected.set(this.sim.buildings[i] ? i : null);
+      // Select cycles a gate belt's throughput; otherwise it inspects buildings.
+      if (!this.sim.cycleGateRate(i)) this.selected.set(this.sim.buildings[i] ? i : null);
     } else if (tool === 'demolish') {
       if (this.sim.remove(i) && this.selected() === i) this.selected.set(null);
     } else if (tool === 'belt') {
       this.placeBeltLine(i);
-    } else if (tool === 'splitter' || tool === 'merger' || tool === 'cross') {
+    } else if (tool === 'splitter' || tool === 'merger' || tool === 'cross' || tool === 'gate') {
       this.sim.place(i, tool, this.beltDir()); // a single logistics tile, not selected
     } else if (this.sim.place(i, tool, this.beltDir())) {
       this.selected.set(i);
