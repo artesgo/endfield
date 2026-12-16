@@ -1,5 +1,6 @@
 <div class="foundry-root">
-  <canvas #mapCanvas class="map-canvas" aria-label="Foundry map"></canvas>
+  <canvas #mapCanvas class="map-canvas" [class.off]="view3d()" aria-label="Foundry map"></canvas>
+  <canvas #view3dCanvas class="map-canvas" [class.off]="!view3d()" aria-label="Foundry colony in 3D"></canvas>
 
   <!-- Floating HUD: identity, shift state and the toggles that open each output -->
   <div class="hud">
@@ -30,6 +31,30 @@
         (click)="toggleStats()"
       >
         Outputs
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="view3d()"
+        efTooltip="Switch between the top-down map and the 3D colony view"
+        (click)="toggleView()"
+      >
+        {{ view3d() ? 'Map view' : '3D view' }}
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="resourcesOpen()"
+        efTooltip="Show production and consumption rates"
+        (click)="toggleResources()"
+      >
+        Resources
+      </ef-button>
+      <ef-button
+        size="sm"
+        [class.active]="inventoryOpen()"
+        efTooltip="Show everything shipped to the export depot"
+        (click)="toggleInventory()"
+      >
+        Inventory
       </ef-button>
       <ef-button
         size="sm"
@@ -258,6 +283,36 @@
     </div>
   }
 
+  <!-- Resource management — production and consumption rates per material -->
+  @if (resourcesOpen()) {
+    <div class="float resources-panel">
+      <ef-panel eyebrow="Resources" heading="Production & consumption">
+        <p class="note">
+          Rates are items per minute from every placed building at full tilt; starvation is not counted.
+        </p>
+        <ef-table
+          [columns]="resourceColumns"
+          [rows]="resourceRows()"
+          emptyMessage="Place a building to see its resource flow."
+        />
+      </ef-panel>
+    </div>
+  }
+
+  <!-- Inventory — everything the depots have received so far -->
+  @if (inventoryOpen()) {
+    <div class="float inventory-panel">
+      <ef-panel eyebrow="Inventory" heading="Exported inventory">
+        <p class="note">Items delivered to an export depot, newest shipments listed last by tick.</p>
+        <ef-table
+          [columns]="inventoryColumns"
+          [rows]="inventoryRows()"
+          emptyMessage="Nothing shipped yet — build an export depot and belt items into it."
+        />
+      </ef-panel>
+    </div>
+  }
+
   <!-- Export demand — the counter for items required for export -->
   @if (exportOpen()) {
     <div class="float export-panel">
@@ -328,6 +383,9 @@
 <ef-dialog title="How to play Foundry" [open]="helpOpen()" (openChange)="helpOpen.set($event)">
   <ol class="help-list">
     <li>Press <strong>B</strong> to open the build menu, then click the map to place a building or belt.</li>
+    <li>Machines cover several tiles: smelter and fabricator 2×2, alloy foundry 3×2, assembler 3×3 and export depot 4×2. The whole footprint must be clear.</li>
+    <li>Switch to <strong>3D view</strong> to see the colony as buildings — drag to orbit, scroll to zoom.</li>
+    <li><strong>Resources</strong> lists produced and consumed rates per minute; <strong>Inventory</strong> lists everything the depots received.</li>
     <li>Mine ore: place a <strong>Miner</strong> on an iron, copper or titanium deposit.</li>
     <li>Pump fluids: place a <strong>Water pump</strong> on water and a <strong>Gas pump</strong> on a gas vent.</li>
     <li>Carry items with <strong>conveyor belts</strong> — belts feed buildings that accept the item.</li>

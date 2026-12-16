@@ -57,20 +57,22 @@ function orderCtx(): CanvasRenderingContext2D & { order: string[] } {
   }) as CanvasRenderingContext2D & { order: string[] };
 }
 
-/** A canvas stub that records the arguments of every fillRect call. */
-function rectCtx(): CanvasRenderingContext2D & { rects: number[][] } {
+/** A canvas stub that records the arguments of every fillRect and strokeRect call. */
+function rectCtx(): CanvasRenderingContext2D & { rects: number[][]; strokes: number[][] } {
   const rects: number[][] = [];
-  const state = { calls: 0, rects };
+  const strokes: number[][] = [];
+  const state = { calls: 0, rects, strokes };
   return new Proxy(state, {
     get: (target, prop) => {
       if (prop in target) return target[prop];
       return (...args: number[]) => {
         target.calls++;
         if (prop === 'fillRect') rects.push(args);
+        if (prop === 'strokeRect') strokes.push(args);
       };
     },
     set: () => true,
-  }) as CanvasRenderingContext2D & { rects: number[][] };
+  }) as CanvasRenderingContext2D & { rects: number[][]; strokes: number[][] };
 }
 
 function smallSim(w = 6, h = 6): FoundrySim {
@@ -258,6 +260,39 @@ describe('FoundrySim', () => {
     expect(sim.willMove(sim.index(1, 0))).toBe(false);
   });
 
+  it('predicts which splitter output an item will take, rotating with the tick', () => {
+    const sim = smallSim();
+    const splitter = sim.index(2, 2);
+    sim.place(splitter, 'splitter', 0); // faces east; outputs east, south, north
+    sim.beltDir[sim.index(3, 2)] = 0; // east, free
+    sim.beltDir[sim.index(2, 3)] = 1; // south, free
+    sim.beltDir[sim.index(2, 1)] = 3; // north, free
+    sim.items[splitter] = 'iron';
+    sim.itemDir[splitter] = 0;
+
+    sim.tick = 0;
+    expect(sim.nextDirAt(splitter, 0)).toBe(1); // rotation start (0+1)%3 → south
+    sim.tick = 1;
+    expect(sim.nextDirAt(splitter, 0)).toBe(3); // start 2 → north
+    sim.tick = 2;
+    expect(sim.nextDirAt(splitter, 0)).toBe(0); // start 0 → east
+  });
+
+  it('falls back to the next free splitter output when the rotated one is blocked', () => {
+    const sim = smallSim();
+    const splitter = sim.index(2, 2);
+    sim.place(splitter, 'splitter', 0); // outputs east, south, north
+    sim.beltDir[sim.index(2, 3)] = 1; // south — the rotated-first output, but occupied
+    sim.beltDir[sim.index(2, 1)] = 3; // north, free
+    sim.items[splitter] = 'iron';
+    sim.itemDir[splitter] = 0;
+    sim.items[sim.index(2, 3)] = 'copper'; // blocks the south output
+
+    sim.tick = 0;
+    // start (0+1)%3 = 1 → south occupied, next is north → free.
+    expect(sim.nextDirAt(splitter, 0)).toBe(3);
+  });
+
   it('routes a belt line as a straight run along a row', () => {
     const cells = beltPath(0, 3, 6); // (0,0) → (3,0)
     expect(cells.map((c) => c.i)).toEqual([0, 1, 2, 3]);
@@ -342,27 +377,27 @@ describe('FoundrySim', () => {
   it('smelts alloys from iron, titanium ingots and gas', () => {
     const sim = smallSim();
     sim.place(sim.index(1, 0), 'foundry');
-    sim.beltDir[sim.index(2, 0)] = 0;
+    sim.beltDir[sim.index(4, 0)] = 0; // east, beside the 3x2 footprint's east edge
     const foundry = sim.buildings[sim.index(1, 0)]!;
     foundry.buffer = { 'iron-ingot': 1, 'titanium-ingot': 1, gas: 1 };
 
     for (let t = 0; t < 6; t++) sim.advance();
 
     expect(sim.produced['alloy']).toBe(1);
-    expect(sim.items[sim.index(2, 0)]).toBe('alloy');
+    expect(sim.items[sim.index(4, 0)]).toBe('alloy');
   });
 
   it('assembles advanced components from a component and an alloy', () => {
     const sim = smallSim();
     sim.place(sim.index(1, 0), 'assembler');
-    sim.beltDir[sim.index(2, 0)] = 0;
+    sim.beltDir[sim.index(4, 0)] = 0; // east, beside the 3x3 footprint's east edge
     const asm = sim.buildings[sim.index(1, 0)]!;
     asm.buffer = { component: 1, alloy: 1 };
 
     for (let t = 0; t < 7; t++) sim.advance();
 
     expect(sim.produced['advanced-component']).toBe(1);
-    expect(sim.items[sim.index(2, 0)]).toBe('advanced-component');
+    expect(sim.items[sim.index(4, 0)]).toBe('advanced-component');
   });
 
   it('a machine with no output space is blocked and keeps its inputs', () => {
@@ -405,6 +440,33 @@ describe('FoundrySim', () => {
 
     expect(sim.items[sim.index(0, 0)]).toBe('component');
     expect(sim.items[sim.index(2, 0)]).toBeNull();
+  });
+
+  it('outputs onto a belt beside any edge of a multi-tile building', () => {
+    const sim = smallSim();
+    sim.place(sim.index(1, 0), 'smelter'); // 2x2 at (1,0)..(2,1)
+    sim.beltDir[sim.index(3, 0)] = 0; // east, beside the footprint's east edge
+    const smelter = sim.buildings[sim.index(1, 0)]!;
+    smelter.buffer = { iron: 1, water: 1 };
+
+    for (let t = 0; t < 5; t++) sim.advance();
+
+    expect(sim.produced['iron-ingot']).toBe(1);
+    expect(sim.items[sim.index(3, 0)]).toBe('iron-ingot');
+  });
+
+  it('never outputs onto a belt that feeds any tile of a multi-tile building', () => {
+    const sim = smallSim();
+    sim.place(sim.index(1, 0), 'smelter'); // 2x2 at (1,0)..(2,1)
+    sim.beltDir[sim.index(3, 0)] = 2; // west, feeds the non-origin footprint tile (2,0)
+    const smelter = sim.buildings[sim.index(1, 0)]!;
+    smelter.buffer = { iron: 1, water: 1 };
+
+    for (let t = 0; t < 6; t++) sim.advance();
+
+    expect(sim.produced['iron-ingot']).toBeUndefined();
+    expect(sim.items[sim.index(3, 0)]).toBeNull();
+    expect(sim.status(sim.index(1, 0))).toBe('blocked');
   });
 
   it('reports starved, running and null statuses', () => {
@@ -754,6 +816,103 @@ describe('FoundrySim', () => {
     sim.items[sim.index(1, 1)] = 'iron'; // item resting on a beltless cell
     expect(sim.willMove(sim.index(1, 1))).toBe(false);
   });
+
+  it('places large machines across their whole footprint', () => {
+    const sim = smallSim(8, 8);
+    const origin = sim.index(2, 2);
+    expect(sim.place(origin, 'assembler')).toBe(true); // 3x3
+
+    const building = sim.buildings[origin];
+    expect(building?.w).toBe(3);
+    expect(building?.h).toBe(3);
+    for (let dy = 0; dy < 3; dy++) {
+      for (let dx = 0; dx < 3; dx++) {
+        expect(sim.buildings[sim.index(2 + dx, 2 + dy)]).toBe(building);
+      }
+    }
+    expect(sim.buildingList()).toEqual([{ i: origin, b: building }]);
+  });
+
+  it('refuses a footprint that overlaps a building, a belt or the map edge', () => {
+    const sim = smallSim(8, 8);
+    sim.place(sim.index(1, 1), 'smelter'); // 2x2 at (1,1)..(2,2)
+    expect(sim.canPlace(sim.index(2, 2), 'fabricator')).toBe(false);
+    expect(sim.place(sim.index(2, 2), 'fabricator')).toBe(false);
+
+    sim.beltDir[sim.index(5, 1)] = 0;
+    expect(sim.canPlace(sim.index(4, 1), 'fabricator')).toBe(false); // footprint covers the belt
+
+    expect(sim.canPlace(sim.index(7, 7), 'smelter')).toBe(false); // leaves the map
+  });
+
+  it('removes every tile of a multi-tile building', () => {
+    const sim = smallSim(8, 8);
+    sim.place(sim.index(2, 2), 'assembler');
+    expect(sim.remove(sim.index(3, 3))).toBe(true); // clicked a non-origin tile
+    expect(sim.buildings[sim.index(2, 2)]).toBeNull();
+    expect(sim.buildings[sim.index(4, 4)]).toBeNull();
+  });
+
+  it('runs a multi-tile machine once per tick, not once per tile', () => {
+    const sim = smallSim(8, 8);
+    const origin = sim.index(1, 1);
+    sim.place(origin, 'assembler');
+    sim.beltDir[sim.index(0, 1)] = 2; // output belt west of the origin
+    sim.buildings[origin]!.buffer = { component: 1, alloy: 1 };
+
+    for (let t = 0; t < 7; t++) sim.advance();
+
+    expect(sim.produced['advanced-component']).toBe(1);
+  });
+
+  it('records every shipment for the inventory', () => {
+    const sim = smallSim();
+    sim.place(sim.index(1, 0), 'export-depot');
+    sim.beltDir[sim.index(0, 0)] = 0;
+    sim.items[sim.index(0, 0)] = 'copper-ingot';
+
+    sim.advance();
+
+    expect(sim.shipments).toEqual([{ tick: 1, kind: 'copper-ingot' }]);
+  });
+
+  it('treats logistics and utility tools as single tiles', () => {
+    const sim = smallSim();
+    expect(sim.footprint(sim.index(0, 0), 'belt')).toBeNull();
+    expect(sim.footprint(sim.index(0, 0), 'select')).toBeNull();
+  });
+
+  it('lists a hand-built building by its own cell when it has no origin', () => {
+    const sim = smallSim();
+    const building: Building = { kind: 'miner', buffer: {}, progress: 0, timer: 0 };
+    sim.buildings[sim.index(2, 2)] = building;
+    expect(sim.buildingList()).toEqual([{ i: sim.index(2, 2), b: building }]);
+  });
+
+  it('smelts copper ore and consumes the matching input', () => {
+    const sim = smallSim(6, 6);
+    sim.place(sim.index(1, 0), 'smelter');
+    sim.beltDir[sim.index(0, 0)] = 2;
+    sim.buildings[sim.index(1, 0)]!.buffer = { copper: 1, water: 1 };
+
+    for (let t = 0; t < 5; t++) sim.advance();
+
+    expect(sim.produced['copper-ingot']).toBe(1);
+    expect(sim.buildings[sim.index(1, 0)]!.buffer['copper']).toBe(0);
+  });
+
+  it('caps the shipment log so the inventory cannot grow forever', () => {
+    const sim = smallSim();
+    sim.place(sim.index(1, 0), 'export-depot');
+    sim.beltDir[sim.index(0, 0)] = 0;
+
+    for (let n = 0; n < 501; n++) {
+      sim.items[sim.index(0, 0)] = 'iron-ingot';
+      sim.advance();
+    }
+
+    expect(sim.shipments).toHaveLength(500);
+  });
 });
 
 describe('drawFoundry', () => {
@@ -841,7 +1000,7 @@ describe('drawFoundry', () => {
     expect(ctx.calls).toBeGreaterThan(0);
   });
 
-  it('offsets the placement ghost one tile from the cursor so the hovered tile stays visible', () => {
+  it('places the placement ghost on the hovered footprint so it overlaps the outline', () => {
     const sim = smallSim(6, 6);
     const tile = 28;
     const hx = 2;
@@ -859,12 +1018,32 @@ describe('drawFoundry', () => {
       selected: null,
       labels,
     });
-    // The building ghost's rect sits one tile diagonally off the hovered cell,
-    // never on it — so the hovered tile's contents stay visible.
-    const onCursor = [hx * tile + 2, hy * tile + 2, tile - 4, tile - 4];
-    const offset = [(hx + 1) * tile + 2, (hy + 1) * tile + 2, tile - 4, tile - 4];
-    expect(ctx.rects).not.toContainEqual(onCursor);
-    expect(ctx.rects).toContainEqual(offset);
+    // The ghost fills the whole 2×2 placement target, starting on the hovered cell —
+    // it overlaps the outline instead of sitting one tile diagonally off it.
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      expect(ctx.rects).toContainEqual([(hx + dx) * tile + 2, (hy + dy) * tile + 2, tile - 4, tile - 4]);
+    }
+  });
+
+  it('outlines the whole multi-tile footprint under the placement cursor', () => {
+    const sim = smallSim(8, 8);
+    const tile = 28;
+    const ctx = rectCtx();
+    drawFoundry(ctx, sim, {
+      panX: 0,
+      panY: 0,
+      tile,
+      viewW: 200,
+      viewH: 200,
+      hover: sim.index(2, 2),
+      tool: 'smelter',
+      beltDir: 0,
+      selected: null,
+      labels,
+    });
+
+    // A smelter is 2×2, so the green/red hover outline spans both tiles.
+    expect(ctx.strokes).toContainEqual([2 * tile + 1, 2 * tile + 1, 2 * tile - 2, 2 * tile - 2]);
   });
 
   it('honours disabled labels and an invalid placement ghost', () => {
@@ -950,6 +1129,34 @@ describe('drawFoundry', () => {
     // Slot 1 glides south: cell centre (42, 42), offset +14 south → (42, 56).
     const positions = ctx.arcs.map(([x, y]) => `${x},${y}`).sort();
     expect(positions).toEqual(['42,56', '56,42']);
+  });
+
+  it('glides an item on a splitter toward the output it will actually take', () => {
+    const sim = smallSim(6, 6);
+    const splitter = sim.index(2, 2);
+    sim.place(splitter, 'splitter', 0); // faces east; outputs east, south, north
+    sim.beltDir[sim.index(2, 3)] = 1; // south, free
+    sim.items[splitter] = 'iron';
+    sim.itemDir[splitter] = 0;
+    // At tick 0 the rotation starts at (0+1)%3 → south, not the belt's east facing.
+
+    const ctx = arcCtx();
+    drawFoundry(ctx, sim, {
+      panX: 0,
+      panY: 0,
+      tile: 28,
+      viewW: 200,
+      viewH: 200,
+      hover: null,
+      tool: 'select',
+      beltDir: 0,
+      selected: null,
+      labels,
+      progress: 0.5,
+    });
+
+    // Cell centre (2*28+14, 2*28+14) = (70, 70), glided half a tile south → (70, 84).
+    expect(ctx.arcs[0]).toEqual([70, 84]);
   });
 
   it('holds a blocked item at the cell centre while the tick progresses', () => {
@@ -1239,7 +1446,7 @@ describe('Foundry', () => {
   it('logs an advanced component when one is fabricated', () => {
     const asmIndex = component.sim.index(1, 0);
     component.sim.place(asmIndex, 'assembler');
-    component.sim.beltDir[component.sim.index(2, 0)] = 0;
+    component.sim.beltDir[component.sim.index(4, 0)] = 0; // east, beside the 3x3 footprint's east edge
     component.sim.buildings[asmIndex]!.buffer = { component: 1, alloy: 1 };
 
     for (let t = 0; t < 7; t++) component.advance();
@@ -1328,6 +1535,54 @@ describe('Foundry', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(component.tool()).toBe('select');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+  });
+
+  it('pans the 2D map with WASD keys', () => {
+    fixture.detectChanges();
+    component.offsetX.set(100);
+    component.offsetY.set(100);
+    component.tileSize.set(28);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(component.offsetX()).toBe(128);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
+    expect(component.offsetX()).toBe(100);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+    expect(component.offsetY()).toBe(128);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+    expect(component.offsetY()).toBe(100);
+  });
+
+  it('routes WASD to the 3D scene and ignores typing targets', () => {
+    fixture.detectChanges();
+    const pan = vi.fn();
+    (component as unknown as { scene: { pan: (f: number, r: number) => void; sync: () => void; dispose: () => void } }).scene = {
+      pan,
+      sync: () => undefined,
+      dispose: () => undefined,
+    };
+    component.view3d.set(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
+    expect(pan).toHaveBeenCalledWith(2, 0);
+    expect(pan).toHaveBeenCalledWith(-2, 0);
+    expect(pan).toHaveBeenCalledWith(0, -2);
+    expect(pan).toHaveBeenCalledWith(0, 2);
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+    expect(pan).toHaveBeenCalledTimes(4);
+    input.remove();
+
+    const area = document.createElement('textarea');
+    document.body.appendChild(area);
+    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+    expect(pan).toHaveBeenCalledTimes(4);
+    area.remove();
   });
 
   it('lays a belt line from a start click to an end click', () => {
@@ -1439,6 +1694,35 @@ describe('Foundry', () => {
     expect(component.selected()).toBe(a);
   });
 
+  it('drag-bulldozes every building the pointer crosses in demolish mode', () => {
+    fixture.detectChanges();
+    const canvas = fixture.nativeElement.querySelector('canvas') as HTMLCanvasElement;
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, right: 1000, bottom: 800, width: 1000, height: 800, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    component.offsetX.set(0);
+    component.offsetY.set(0);
+    component.tileSize.set(28);
+
+    const a = component.sim.index(1, 1);
+    const b = component.sim.index(2, 1);
+    const c = component.sim.index(3, 1);
+    component.sim.place(a, 'smelter');
+    component.sim.place(b, 'smelter');
+    component.sim.place(c, 'smelter');
+    component.setTool('demolish');
+
+    const at = (x: number, y: number) => ({ clientX: x * 28 + 14, clientY: y * 28 + 14, bubbles: true });
+    canvas.dispatchEvent(new MouseEvent('mousedown', at(1, 1)));
+    canvas.dispatchEvent(new MouseEvent('mousemove', at(2, 1)));
+    canvas.dispatchEvent(new MouseEvent('mousemove', at(3, 1)));
+    canvas.dispatchEvent(new MouseEvent('mouseup', at(3, 1)));
+
+    expect(component.sim.buildings[a]).toBeNull();
+    expect(component.sim.buildings[b]).toBeNull();
+    expect(component.sim.buildings[c]).toBeNull();
+  });
+
   it('computes the cell under a pointer event', () => {
     fixture.detectChanges();
     const event = { clientX: 30, clientY: 5 } as MouseEvent;
@@ -1529,5 +1813,68 @@ describe('Foundry', () => {
 
     delete g.requestAnimationFrame;
     delete g.cancelAnimationFrame;
+  });
+
+  it('reports production and consumption rates per minute', () => {
+    component.sim.terrain.fill('empty');
+    component.sim.terrain[component.sim.index(0, 0)] = 'iron';
+    component.sim.terrain[component.sim.index(0, 2)] = 'water';
+    component.sim.place(component.sim.index(0, 0), 'miner');
+    component.sim.place(component.sim.index(1, 0), 'smelter');
+    component.sim.place(component.sim.index(3, 0), 'fabricator');
+    component.sim.place(component.sim.index(0, 2), 'water-pump');
+
+    const rows = component.resourceRows();
+    const row = (name: string) => rows.find((r) => r.resource === name);
+
+    expect(row('Iron')).toMatchObject({ produced: '50.0', consumed: '0.0', net: '+50.0' });
+    expect(row('Ingot (any)')?.produced).toBe('37.5');
+    expect(row('Iron Ingot')?.consumed).toBe('50.0');
+    expect(row('Water')).toMatchObject({ produced: '75.0', consumed: '37.5' });
+    expect(row('Component')?.produced).toBe('50.0');
+    expect(row('Ore (any)')?.consumed).toBe('37.5');
+  });
+
+  it('lists shipped items in the inventory with their last shipment tick', () => {
+    const depot = component.sim.index(1, 0);
+    component.sim.place(depot, 'export-depot');
+    component.sim.beltDir[component.sim.index(0, 0)] = 0;
+    component.sim.items[component.sim.index(0, 0)] = 'iron-ingot';
+
+    component.advance();
+
+    expect(component.inventoryRows()).toEqual([{ item: 'Iron Ingot', qty: 1, last: 'T0001' }]);
+  });
+
+  it('opens the resources and inventory panels from the HUD', () => {
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.resources-panel')).toBeNull();
+    expect(element.querySelector('.inventory-panel')).toBeNull();
+
+    component.toggleResources();
+    component.toggleInventory();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.resources-panel')?.textContent).toContain('Production & consumption');
+    expect(element.querySelector('.inventory-panel')?.textContent).toContain('Exported inventory');
+  });
+
+  it('shows an exported item with no shipment record as last shipped at T0000', () => {
+    component.sim.exported['alloy'] = 2;
+    component.advance();
+
+    expect(component.inventoryRows()).toContainEqual({ item: 'Alloy', qty: 2, last: 'T0000' });
+  });
+
+  it('keeps the 2D map when WebGL is unavailable', async () => {
+    fixture.detectChanges();
+    await component.toggleView();
+
+    expect(component.view3d()).toBe(false); // jsdom has no WebGL, so the toggle reverts
+    expect(component['scene']).toBeNull();
+
+    const maps = fixture.nativeElement.querySelectorAll('canvas') as NodeListOf<HTMLCanvasElement>;
+    expect(maps[0].className).not.toContain('off'); // the top-down map stays visible
   });
 });

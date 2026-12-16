@@ -16,6 +16,11 @@
   height: 100%;
   background: #0b0f14;
 }
+/* The inactive view keeps its size but is hidden, so the 3D renderer can be laid out while off-screen. */
+.map-canvas.off {
+  opacity: 0;
+  pointer-events: none;
+}
 
 /* ---- Floating HUD ---------------------------------------------------- */
 .hud {
@@ -150,6 +155,24 @@
   top: 4rem;
   right: 0.75rem;
   width: min(20rem, calc(100% - 1.5rem));
+}
+
+.resources-panel {
+  top: 4rem;
+  left: 0.75rem;
+  width: min(34rem, calc(100% - 1.5rem));
+}
+
+.inventory-panel {
+  top: 4rem;
+  left: 0.75rem;
+  width: min(26rem, calc(100% - 1.5rem));
+}
+
+.resources-panel .note,
+.inventory-panel .note {
+  margin-bottom: 0.6rem;
+  line-height: 1.5;
 }
 
 .export-list {
