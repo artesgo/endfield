@@ -30,7 +30,8 @@ export default defineConfig(() => ({
       reportsDirectory: '../../coverage/libs/components',
       provider: 'v8' as const,
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.spec.ts', 'src/test-setup.ts'],
+      // foundry-3d drives a live WebGL canvas; its asset factory (foundry-assets) is tested instead.
+      exclude: ['src/**/*.spec.ts', 'src/test-setup.ts', 'src/lib/foundry/foundry-3d.ts'],
       thresholds: {
         statements: 95,
         branches: 95,

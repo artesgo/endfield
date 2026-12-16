@@ -36,9 +36,12 @@ import {
   MAP_H,
   MAP_W,
   MACHINE_SPECS,
+  MINER_RATE,
+  PUMP_RATE,
   TILE,
   Tool,
 } from './foundry-sim';
+import { FoundryScene } from './foundry-3d';
 
 export interface LabelGroups {
   ores: boolean;
@@ -300,12 +303,12 @@ function drawItem(
   }
 }
 
-/** Pixel offset that glides the item in slot `slot` of cell `i` along its belt by the tick's progress. */
+/** Pixel offset that glides the item in slot `slot` of cell `i` toward its next cell by the tick's progress. */
 function itemOffset(sim: FoundrySim, i: number, tile: number, progress: number, slot: number): [number, number] {
-  if (progress <= 0 || !sim.willMoveAt(i, slot)) return [0, 0];
-  // A cross glides along the direction its item is travelling, not the belt's facing.
-  const itemDir = slot === 0 ? sim.itemDir[i] : sim.itemDir2[i];
-  const dir = sim.beltKind[i] === 'cross' ? (itemDir ?? sim.beltDir[i]) : sim.beltDir[i];
+  if (progress <= 0) return [0, 0];
+  // Glide toward the direction the item will actually take next tick — a splitter rotates
+  // its outputs, so that is not always the belt's facing.
+  const dir = sim.nextDirAt(i, slot);
   if (dir === null) return [0, 0];
   const [dx, dy] = DIR_STEPS[dir];
   return [dx * tile * progress, dy * tile * progress];
@@ -389,6 +392,10 @@ export function drawFoundry(
     const px = panX + x * tile;
     const py = panY + y * tile;
     const placing = view.tool !== 'select' && view.tool !== 'demolish';
+    const cells = placing ? sim.footprint(view.hover, view.tool) : null;
+    // Big machines cover several tiles; outline the whole footprint that a click would fill.
+    const fw = cells ? (cells[cells.length - 1] % sim.width) - x + 1 : 1;
+    const fh = cells ? Math.floor(cells[cells.length - 1] / sim.width) - y + 1 : 1;
     const ok = placing
       ? sim.canPlace(view.hover, view.tool)
       : view.tool === 'demolish'
@@ -396,18 +403,26 @@ export function drawFoundry(
         : Boolean(sim.buildings[view.hover]);
     ctx.strokeStyle = ok ? '#7af29a' : '#e0653a';
     ctx.lineWidth = 2;
-    ctx.strokeRect(px + 1, py + 1, tile - 2, tile - 2);
+    ctx.strokeRect(px + 1, py + 1, fw * tile - 2, fh * tile - 2);
     ctx.lineWidth = 1;
     if (placing && ok) {
       ctx.globalAlpha = 0.5;
-      // The ghost sits one tile diagonally off the cursor so the hovered tile
-      // stays visible; the outline above still marks the placement target.
-      const gx = px + tile;
-      const gy = py + tile;
+      // The ghost fills the outline's footprint exactly, so the preview shows
+      // where the building will land rather than sitting beside it.
       if (view.tool === 'belt' || view.tool === 'splitter' || view.tool === 'merger' || view.tool === 'cross') {
-        drawBelt(ctx, gx, gy, tile, view.beltDir, view.tool === 'belt' ? null : view.tool);
+        drawBelt(ctx, px, py, tile, view.beltDir, view.tool === 'belt' ? null : view.tool);
+      } else if (cells) {
+        for (const cell of cells) {
+          drawBuilding(
+            ctx,
+            panX + (cell % sim.width) * tile,
+            panY + Math.floor(cell / sim.width) * tile,
+            tile,
+            view.tool,
+          );
+        }
       } else {
-        drawBuilding(ctx, gx, gy, tile, view.tool);
+        drawBuilding(ctx, px, py, tile, view.tool);
       }
       ctx.globalAlpha = 1;
     }
@@ -442,6 +457,7 @@ export class Foundry {
   private lastTickAt = 0;
 
   @ViewChild('mapCanvas', { static: true }) canvasEl!: { nativeElement: HTMLCanvasElement };
+  @ViewChild('view3dCanvas', { static: true }) view3dEl!: { nativeElement: HTMLCanvasElement };
 
   readonly running = signal(true);
   readonly tick = signal(0);
@@ -450,6 +466,8 @@ export class Foundry {
   /** Start cell of a belt line being drawn; null when no line is in progress. */
   readonly beltAnchor = signal<number | null>(null);
   readonly selected = signal<number | null>(null);
+  /** True while the selected building's detail modal is open. */
+  readonly inspectOpen = signal(false);
   readonly hover = signal<number | null>(null);
   readonly buildTab = signal('extraction');
   readonly helpOpen = signal(false);
@@ -462,7 +480,12 @@ export class Foundry {
   readonly produced = signal<Partial<Record<ItemKind, number>>>({});
   readonly exported = signal<Partial<Record<ItemKind, number>>>({});
   readonly exportOpen = signal(false);
+  readonly resourcesOpen = signal(false);
+  readonly inventoryOpen = signal(false);
+  readonly view3d = signal(false);
   readonly logs = signal<FoundryLog[]>([]);
+  readonly shipments = signal<Array<{ tick: number; kind: ItemKind }>>([]);
+  private scene: FoundryScene | null = null;
 
   // Viewport geometry: the map is scrolled with drag-to-pan.
   readonly viewW = signal(0);
@@ -479,6 +502,7 @@ export class Foundry {
   private dragStartY = 0;
   private dragStartOffsetX = 0;
   private dragStartOffsetY = 0;
+  private demolishing = false;
 
   readonly mapWidth = MAP_W;
   readonly mapHeight = MAP_H;
@@ -494,6 +518,74 @@ export class Foundry {
     { key: 'tick', label: 'Tick' },
     { key: 'event', label: 'Event' },
   ];
+
+  readonly resourceColumns: EfColumn[] = [
+    { key: 'resource', label: 'Resource' },
+    { key: 'produced', label: 'Produced/min' },
+    { key: 'consumed', label: 'Consumed/min' },
+    { key: 'net', label: 'Net/min' },
+  ];
+
+  readonly inventoryColumns: EfColumn[] = [
+    { key: 'item', label: 'Item' },
+    { key: 'qty', label: 'Qty' },
+    { key: 'last', label: 'Last shipment' },
+  ];
+
+  /**
+   * Theoretical throughput of every placed building, in items per minute.
+   * Reads `tick` so the panel refreshes as the shift runs; rates ignore starvation.
+   */
+  readonly resourceRows = computed(() => {
+    this.tick();
+    const perMinute = 60000 / TICK_MS;
+    const produced = new Map<string, number>();
+    const consumed = new Map<string, number>();
+    const bump = (map: Map<string, number>, key: string, value: number): void => {
+      map.set(key, (map.get(key) ?? 0) + value);
+    };
+    for (const { b } of this.sim.buildingList()) {
+      if (b.kind === 'miner' && b.ore) {
+        bump(produced, b.ore, perMinute / MINER_RATE);
+      } else if ((b.kind === 'water-pump' || b.kind === 'gas-pump') && b.fluid) {
+        bump(produced, b.fluid, perMinute / PUMP_RATE);
+      } else if (b.kind in MACHINE_SPECS) {
+        const spec = MACHINE_SPECS[b.kind as MachineKind];
+        const cycles = perMinute / spec.duration;
+        // The smelter's output ingot depends on the ore fed in, so it counts as a generic ingot.
+        if (spec.output) bump(produced, spec.output, cycles);
+        else if (spec.ore) bump(produced, 'ingot', cycles);
+        for (const [kind, need] of Object.entries(spec.inputs)) bump(consumed, kind, cycles * (need as number));
+        if (spec.ore) bump(consumed, 'ore', cycles);
+      }
+    }
+    const kinds = new Set([...produced.keys(), ...consumed.keys()]);
+    return [...kinds].sort().map((kind) => {
+      const out = produced.get(kind) ?? 0;
+      const use = consumed.get(kind) ?? 0;
+      const net = out - use;
+      return {
+        resource:
+          kind === 'ore' ? 'Ore (any)' : kind === 'ingot' ? 'Ingot (any)' : itemLabel(kind as ItemKind),
+        produced: out.toFixed(1),
+        consumed: use.toFixed(1),
+        net: `${net >= 0 ? '+' : ''}${net.toFixed(1)}`,
+      };
+    });
+  });
+
+  /** Everything shipped to an export depot, grouped by item. */
+  readonly inventoryRows = computed(() => {
+    const last = new Map<string, number>();
+    for (const shipment of this.shipments()) last.set(shipment.kind, shipment.tick);
+    return Object.entries(this.exported())
+      .map(([kind, qty]) => ({
+        item: itemLabel(kind as ItemKind),
+        qty: qty as number,
+        last: `T${(last.get(kind) ?? 0).toString().padStart(4, '0')}`,
+      }))
+      .sort((a, b) => b.qty - a.qty);
+  });
 
   readonly advancedCount = computed(() => this.produced()['advanced-component'] ?? 0);
   readonly alloyCount = computed(() => this.produced()['alloy'] ?? 0);
@@ -529,6 +621,7 @@ export class Foundry {
       this.destroyRef.onDestroy(() => {
         if (this.timer) clearInterval(this.timer);
       });
+      this.destroyRef.onDestroy(() => this.scene?.dispose());
 
       // The controls banner floats and fades away on its own after a while.
       this.toastTimer = setTimeout(() => this.controlsVisible.set(false), 10_000);
@@ -584,6 +677,7 @@ export class Foundry {
     canvas.style.width = `${availW}px`;
     canvas.style.height = `${availH}px`;
     canvas.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.scene?.resize(availW, availH);
   }
 
   /** One production tick. Public so tests can drive the sim without timers. */
@@ -595,11 +689,15 @@ export class Foundry {
     this.tick.update((t) => t + 1);
     this.produced.set({ ...this.sim.produced });
     this.exported.set({ ...this.sim.exported });
+    this.shipments.set([...this.sim.shipments]);
 
     if ((this.sim.produced['advanced-component'] ?? 0) > before) {
       this.log('Advanced component fabricated.');
     }
     for (let i = 0; i < this.sim.buildings.length; i++) {
+      const building = this.sim.buildings[i];
+      // One status per building, keyed by its origin tile.
+      if (!building || (building.origin ?? i) !== i) continue;
       const s = this.sim.status(i);
       if (!s) {
         this.statuses.delete(i);
@@ -639,9 +737,15 @@ export class Foundry {
   onCellClick(i: number): void {
     const tool = this.tool();
     if (tool === 'select') {
-      this.selected.set(this.sim.buildings[i] ? i : null);
+      const building = this.sim.buildings[i];
+      this.selected.set(building ? i : null);
+      // Selecting a building opens its detail modal; clicking empty ground closes it.
+      this.inspectOpen.set(building !== null);
     } else if (tool === 'demolish') {
-      if (this.sim.remove(i) && this.selected() === i) this.selected.set(null);
+      if (this.sim.remove(i) && this.selected() === i) {
+        this.selected.set(null);
+        this.inspectOpen.set(false);
+      }
     } else if (tool === 'belt') {
       this.placeBeltLine(i);
     } else if (tool === 'splitter' || tool === 'merger' || tool === 'cross') {
@@ -686,6 +790,34 @@ export class Foundry {
     this.exportOpen.update((open) => !open);
   }
 
+  toggleResources(): void {
+    this.resourcesOpen.update((open) => !open);
+  }
+
+  toggleInventory(): void {
+    this.inventoryOpen.update((open) => !open);
+  }
+
+  /** Swaps between the top-down 2D map and the three.js colony view. */
+  async toggleView(): Promise<void> {
+    const next = !this.view3d();
+    this.view3d.set(next);
+    if (next && !this.scene && this.view3dEl) {
+      const scene = new FoundryScene(this.view3dEl.nativeElement, this.sim, {
+        cell: (i) => this.onCellClick(i),
+        hover: (i) => this.onCellHover(i),
+      });
+      this.scene = scene;
+      if (!(await scene.init(this.viewW(), this.viewH()))) {
+        // No WebGL: stay on the 2D map instead of showing a blank canvas.
+        this.scene = null;
+        this.view3d.set(false);
+      }
+    }
+    if (this.view3d()) this.scene?.resize(this.viewW(), this.viewH());
+    this.render();
+  }
+
   toggleLog(): void {
     this.logOpen.update((open) => !open);
   }
@@ -704,19 +836,25 @@ export class Foundry {
 
   private attachInput(canvas: HTMLCanvasElement): void {
     canvas.addEventListener('click', (event) => {
+      if (this.demolishing) return; // drag-bulldoze already handled this click
       const i = this.cellFromEvent(event as MouseEvent);
       if (i >= 0) this.onCellClick(i);
     });
     canvas.addEventListener('mousedown', (event) => {
       const e = event as MouseEvent;
-      if (e.button === 0) {
-        // Start dragging
-        this.isDragging = true;
-        this.dragStartX = e.clientX;
-        this.dragStartY = e.clientY;
-        this.dragStartOffsetX = this.offsetX();
-        this.dragStartOffsetY = this.offsetY();
+      if (e.button !== 0) return;
+      if (this.tool() === 'demolish') {
+        // Demolish drags over an area instead of panning the map.
+        this.demolishing = true;
+        const i = this.cellFromEvent(e);
+        if (i >= 0) this.onCellClick(i);
+        return;
       }
+      this.isDragging = true;
+      this.dragStartX = e.clientX;
+      this.dragStartY = e.clientY;
+      this.dragStartOffsetX = this.offsetX();
+      this.dragStartOffsetY = this.offsetY();
     });
     canvas.addEventListener('mousemove', (event) => {
       const e = event as MouseEvent;
@@ -724,6 +862,14 @@ export class Foundry {
       this.mouseX.set(e.clientX - rect.left);
       this.mouseY.set(e.clientY - rect.top);
       this.pointerInside.set(true);
+      if (this.demolishing) {
+        const i = this.cellFromEvent(e);
+        if (i >= 0) {
+          this.onCellHover(i);
+          this.onCellClick(i); // bulldoze every tile the drag crosses
+        }
+        return;
+      }
       if (this.isDragging) {
         // Pan the map
         const dx = e.clientX - this.dragStartX;
@@ -738,15 +884,19 @@ export class Foundry {
     });
     canvas.addEventListener('mouseup', () => {
       this.isDragging = false;
+      this.demolishing = false;
     });
     canvas.addEventListener('mouseleave', () => {
       this.pointerInside.set(false);
       this.isDragging = false;
+      this.demolishing = false;
       this.onCellHover(null);
     });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
     const onKey = (event: KeyboardEvent): void => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const key = event.key;
       if (key === 'b' || key === 'B') {
         this.toggleBuildMenu();
@@ -758,7 +908,19 @@ export class Foundry {
       }
       if (key === 'Escape') {
         this.setTool('select');
+        return;
       }
+
+      const k = key.toLowerCase();
+      if (k !== 'w' && k !== 'a' && k !== 's' && k !== 'd') return;
+      if (this.view3d()) {
+        this.scene?.pan(k === 'w' ? 2 : k === 's' ? -2 : 0, k === 'd' ? 2 : k === 'a' ? -2 : 0);
+      } else {
+        const step = this.tileSize();
+        this.offsetX.update((v) => v + (k === 'a' ? step : k === 'd' ? -step : 0));
+        this.offsetY.update((v) => v + (k === 'w' ? step : k === 's' ? -step : 0));
+      }
+      this.render();
     };
     window.addEventListener('keydown', onKey);
     this.destroyRef.onDestroy(() => window.removeEventListener('keydown', onKey));
@@ -766,8 +928,6 @@ export class Foundry {
 
   private render(): void {
     if (!this.canvasEl) return;
-    const ctx = this.canvasEl.nativeElement.getContext('2d');
-    if (!ctx) return;
     const progress = this.running()
       ? Math.min(1, Math.max(0, (performance.now() - this.lastTickAt) / TICK_MS))
       : 0;
@@ -776,6 +936,21 @@ export class Foundry {
       this.tool() === 'belt' && anchor !== null
         ? beltPath(anchor, this.hover() ?? anchor, this.sim.width)
         : null;
+
+    if (this.view3d()) {
+      this.scene?.sync({
+        progress,
+        hover: this.hover(),
+        selected: this.selected(),
+        tool: this.tool(),
+        beltDir: this.beltDir(),
+        beltPreview,
+      });
+      return;
+    }
+
+    const ctx = this.canvasEl.nativeElement.getContext('2d');
+    if (!ctx) return;
     drawFoundry(ctx, this.sim, {
       panX: this.offsetX(),
       panY: this.offsetY(),

@@ -36,6 +36,11 @@ export interface Building {
   buffer: Partial<Record<ItemKind, number>>;
   progress: number;
   timer: number;
+  /** Cell the building was placed on; its footprint extends right and down from here. */
+  origin?: number;
+  /** Footprint width/height in tiles. Defaults to 1x1 when absent. */
+  w?: number;
+  h?: number;
 }
 
 export const TILE = 28;
@@ -44,6 +49,18 @@ export const MAP_H = 150;
 export const BUFFER_CAP = 4;
 export const MINER_RATE = 3;
 export const PUMP_RATE = 2;
+
+/** Grid footprint of each building kind, in tiles. Extraction stays 1x1 so it fits a deposit. */
+export const BUILDING_SIZE: Record<BuildingKind, { w: number; h: number }> = {
+  miner: { w: 1, h: 1 },
+  'water-pump': { w: 1, h: 1 },
+  'gas-pump': { w: 1, h: 1 },
+  smelter: { w: 2, h: 2 },
+  fabricator: { w: 2, h: 2 },
+  foundry: { w: 3, h: 2 },
+  assembler: { w: 3, h: 3 },
+  'export-depot': { w: 4, h: 2 },
+};
 
 export const ORES: readonly OreType[] = ['iron', 'copper', 'titanium'];
 
@@ -138,6 +155,10 @@ export class FoundrySim {
   readonly produced: Partial<Record<ItemKind, number>> = {};
   /** Items delivered to export depots, per kind — drives the export counter. */
   readonly exported: Partial<Record<ItemKind, number>> = {};
+  /** Every item delivered to a depot, oldest first; drives the inventory panel. */
+  readonly shipments: Array<{ tick: number; kind: ItemKind }> = [];
+  /** Bumped whenever a building or belt is placed or removed, so views can rebuild. */
+  structureVersion = 0;
   tick = 0;
 
   constructor(width = MAP_W, height = MAP_H, seed = 20261213) {
@@ -214,20 +235,41 @@ export class FoundrySim {
       case 'cross':
         return true;
       case 'miner':
-        return this.oreAt(i) !== null;
+        return this.oreAt(i) !== null && this.footprintClear(i, tool);
       case 'water-pump':
-        return this.terrain[i] === 'water';
+        return this.terrain[i] === 'water' && this.footprintClear(i, tool);
       case 'gas-pump':
-        return this.terrain[i] === 'gas';
+        return this.terrain[i] === 'gas' && this.footprintClear(i, tool);
       case 'smelter':
       case 'fabricator':
       case 'foundry':
       case 'assembler':
       case 'export-depot':
-        return true;
+        return this.footprintClear(i, tool);
       default:
         return false;
     }
+  }
+
+  /** True when every tile of `tool`'s footprint starting at `i` is in bounds and unoccupied. */
+  private footprintClear(i: number, tool: Tool): boolean {
+    const cells = this.footprint(i, tool);
+    if (!cells) return false;
+    return cells.every((c) => !this.buildings[c] && this.beltDir[c] === null);
+  }
+
+  /** Cells a building of `tool` placed at `i` would cover, or null when it leaves the map. */
+  footprint(i: number, tool: Tool): number[] | null {
+    const size = BUILDING_SIZE[tool as BuildingKind];
+    if (!size) return null;
+    const x0 = i % this.width;
+    const y0 = Math.floor(i / this.width);
+    if (x0 + size.w > this.width || y0 + size.h > this.height) return null;
+    const cells: number[] = [];
+    for (let y = y0; y < y0 + size.h; y++) {
+      for (let x = x0; x < x0 + size.w; x++) cells.push(this.index(x, y));
+    }
+    return cells;
   }
 
   place(i: number, tool: Tool, dir: Dir = 0): boolean {
@@ -240,26 +282,43 @@ export class FoundrySim {
         if (isPerpendicular) {
           this.beltDir[i] = dir;
           this.beltKind[i] = 'cross';
+          this.structureVersion++;
           return true;
         }
       }
       this.beltDir[i] = dir;
       this.beltKind[i] = tool === 'belt' ? null : tool;
+      this.structureVersion++;
       return true;
     }
     if (!this.canPlace(i, tool)) return false;
     // canPlace only returns true for building kinds here (belt handled above).
-    const building: Building = { kind: tool as BuildingKind, buffer: {}, progress: 0, timer: 0 };
-    if (tool === 'miner') building.ore = this.oreAt(i) ?? undefined;
+    const size = BUILDING_SIZE[tool as BuildingKind];
+    const building: Building = {
+      kind: tool as BuildingKind,
+      buffer: {},
+      progress: 0,
+      timer: 0,
+      origin: i,
+      w: size.w,
+      h: size.h,
+    };
+    if (tool === 'miner') building.ore = this.oreAt(i) as OreType;
     if (tool === 'water-pump') building.fluid = 'water';
     if (tool === 'gas-pump') building.fluid = 'gas';
-    this.buildings[i] = building;
+    // Every tile of the footprint points at the same building, so belts can feed any side.
+    for (const cell of this.footprint(i, tool) as number[]) this.buildings[cell] = building;
+    this.structureVersion++;
     return true;
   }
 
   remove(i: number): boolean {
-    if (this.buildings[i]) {
-      this.buildings[i] = null;
+    const b = this.buildings[i];
+    if (b) {
+      for (let c = 0; c < this.buildings.length; c++) {
+        if (this.buildings[c] === b) this.buildings[c] = null;
+      }
+      this.structureVersion++;
       return true;
     }
     if (this.beltDir[i] !== null) {
@@ -269,9 +328,23 @@ export class FoundrySim {
       this.itemDir[i] = null;
       this.items2[i] = null;
       this.itemDir2[i] = null;
+      this.structureVersion++;
       return true;
     }
     return false;
+  }
+
+  /** One entry per building: its origin cell and the shared building object. */
+  buildingList(): Array<{ i: number; b: Building }> {
+    const seen = new Set<Building>();
+    const list: Array<{ i: number; b: Building }> = [];
+    for (let i = 0; i < this.buildings.length; i++) {
+      const b = this.buildings[i];
+      if (!b || seen.has(b)) continue;
+      seen.add(b);
+      list.push({ i: b.origin ?? i, b });
+    }
+    return list;
   }
 
   accepts(b: Building, kind: ItemKind): boolean {
@@ -318,16 +391,37 @@ export class FoundrySim {
     return MACHINE_SPECS[b.kind as MachineKind].output as ItemKind;
   }
 
-  /** A belt carries a product away from machine `i` only when it does not feed `i` back. */
+  /** Cells covered by the building at `i` — its origin tile plus its w×h footprint. */
+  private footprintOf(i: number): number[] {
+    const b = this.buildings[i];
+    const x0 = i % this.width;
+    const y0 = Math.floor(i / this.width);
+    const cells: number[] = [];
+    for (let dy = 0; dy < (b?.h ?? 1); dy++) {
+      for (let dx = 0; dx < (b?.w ?? 1); dx++) cells.push(this.index(x0 + dx, y0 + dy));
+    }
+    return cells;
+  }
+
+  /** A belt carries a product away from building `i` only when it does not feed the building
+   *  back — i.e. when it points at a cell outside the whole footprint, not just the origin. */
   private isOutputBelt(i: number, t: number): boolean {
     const dir = this.beltDir[t];
-    return dir !== null && this.neighbor(t, dir) !== i;
+    if (dir === null) return false;
+    const dest = this.neighbor(t, dir);
+    if (dest < 0) return true;
+    const b = this.buildings[i];
+    const dx = (dest % this.width) - (i % this.width);
+    const dy = Math.floor(dest / this.width) - Math.floor(i / this.width);
+    return dx < 0 || dy < 0 || dx >= (b?.w ?? 1) || dy >= (b?.h ?? 1);
   }
 
   private hasOutputSpace(i: number): boolean {
-    for (let d = 0; d < 4; d++) {
-      const t = this.neighbor(i, d as Dir);
-      if (t >= 0 && this.items[t] === null && this.isOutputBelt(i, t)) return true;
+    for (const cell of this.footprintOf(i)) {
+      for (let d = 0; d < 4; d++) {
+        const t = this.neighbor(cell, d as Dir);
+        if (t >= 0 && this.items[t] === null && this.isOutputBelt(i, t)) return true;
+      }
     }
     return false;
   }
@@ -369,14 +463,17 @@ export class FoundrySim {
   }
 
   private emit(i: number, kind: ItemKind): boolean {
-    for (let d = 0; d < 4; d++) {
-      const t = this.neighbor(i, d as Dir);
-      if (t < 0 || !this.isOutputBelt(i, t)) continue;
-      const slot = this.slotFor(t, d as Dir);
-      if (this.itemKindAt(t, slot) === null) {
-        this.setItemAt(t, slot, kind, d as Dir);
-        this.produced[kind] = (this.produced[kind] ?? 0) + 1;
-        return true;
+    // Belts beside any footprint tile count, not just those beside the origin tile.
+    for (const cell of this.footprintOf(i)) {
+      for (let d = 0; d < 4; d++) {
+        const t = this.neighbor(cell, d as Dir);
+        if (t < 0 || !this.isOutputBelt(i, t)) continue;
+        const slot = this.slotFor(t, d as Dir);
+        if (this.itemKindAt(t, slot) === null) {
+          this.setItemAt(t, slot, kind, d as Dir);
+          this.produced[kind] = (this.produced[kind] ?? 0) + 1;
+          return true;
+        }
       }
     }
     return false;
@@ -388,6 +485,8 @@ export class FoundrySim {
     for (let i = 0; i < this.buildings.length; i++) {
       const b = this.buildings[i];
       if (!b) continue;
+      // Every tile of a multi-tile footprint shares one building object; run it once, from its origin.
+      if ((b.origin ?? i) !== i) continue;
       if (b.kind === 'export-depot') continue; // ships items, never processes them
       if (b.kind === 'miner' || b.kind === 'water-pump' || b.kind === 'gas-pump') {
         const rate = b.kind === 'miner' ? MINER_RATE : PUMP_RATE;
@@ -445,6 +544,8 @@ export class FoundrySim {
           if (target) {
             if (target.kind === 'export-depot') {
               this.exported[kind] = (this.exported[kind] ?? 0) + 1;
+              this.shipments.push({ tick: this.tick, kind });
+              if (this.shipments.length > 500) this.shipments.shift();
               this.clearItemAt(i, slot);
               moved = true;
             } else if (this.accepts(target, kind) && (target.buffer[kind] ?? 0) < BUFFER_CAP) {
@@ -469,24 +570,35 @@ export class FoundrySim {
     }
   }
 
-  /** True when the item in slot `slot` of cell `i` will travel to its next cell on the upcoming
-   *  tick. Cross tiles have two independent slots, so each is checked on its own. */
-  willMoveAt(i: number, slot: number): boolean {
+  /** The direction the item in slot `slot` of cell `i` will travel on the upcoming tick, or
+   *  null when it stays put. Splitters rotate which output they feed first, so this mirrors
+   *  the choice moveItems is about to make — views animate the item toward the real exit,
+   *  not the belt's facing. */
+  nextDirAt(i: number, slot: number): Dir | null {
     const kind = this.itemKindAt(i, slot);
-    if (!kind) return false;
-    if (this.beltDir[i] === null) return false;
-    for (const d of this.outputsOf(i, this.itemDirAt(i, slot))) {
-      const t = this.neighbor(i, d);
+    if (!kind || this.beltDir[i] === null) return null;
+    const outputs = this.outputsOf(i, this.itemDirAt(i, slot));
+    // moveItems runs after the tick increments, so the upcoming tick's rotation starts at tick + 1.
+    const start = outputs.length > 1 ? (this.tick + 1) % outputs.length : 0;
+    for (let k = 0; k < outputs.length; k++) {
+      const dir = outputs[(start + k) % outputs.length];
+      const t = this.neighbor(i, dir);
       if (t < 0) continue;
       const target = this.buildings[t];
       if (target) {
-        if (target.kind === 'export-depot') return true;
-        if (this.accepts(target, kind) && (target.buffer[kind] ?? 0) < BUFFER_CAP) return true;
+        if (target.kind === 'export-depot') return dir;
+        if (this.accepts(target, kind) && (target.buffer[kind] ?? 0) < BUFFER_CAP) return dir;
         continue;
       }
-      if (this.beltDir[t] !== null && this.itemKindAt(t, this.slotFor(t, d)) === null) return true;
+      if (this.beltDir[t] !== null && this.itemKindAt(t, this.slotFor(t, dir)) === null) return dir;
     }
-    return false;
+    return null;
+  }
+
+  /** True when the item in slot `slot` of cell `i` will travel to its next cell on the upcoming
+   *  tick. Cross tiles have two independent slots, so each is checked on its own. */
+  willMoveAt(i: number, slot: number): boolean {
+    return this.nextDirAt(i, slot) !== null;
   }
 
   /** True when any item resting on cell `i` will travel on the upcoming tick. */
