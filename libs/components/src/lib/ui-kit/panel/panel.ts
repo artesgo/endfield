@@ -1,4 +1,14 @@
-import { AfterViewInit, booleanAttribute, Component, ElementRef, inject, input, OnDestroy, Renderer2 } from '@angular/core';
+import {
+  AfterViewInit,
+  booleanAttribute,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  OnDestroy,
+  Renderer2,
+} from '@angular/core';
 
 @Component({
   selector: 'ef-panel',
@@ -10,10 +20,21 @@ export class EfPanel implements AfterViewInit, OnDestroy {
   eyebrow = input('');
   padded = input(true, { transform: booleanAttribute });
   accent = input(true, { transform: booleanAttribute });
+  tilt = input(false, { transform: booleanAttribute });
 
   private el = inject(ElementRef);
   private renderer = inject(Renderer2);
   private cleanupFns: (() => void)[] = [];
+
+  constructor() {
+    // Snap the panel back at once when tilt is switched off mid-hover.
+    effect(() => {
+      if (!this.tilt()) {
+        const panel = this.el.nativeElement.querySelector('.panel') as HTMLElement | null;
+        panel?.style.setProperty('transform', '');
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
     const host = this.el.nativeElement as HTMLElement;
@@ -21,6 +42,7 @@ export class EfPanel implements AfterViewInit, OnDestroy {
     if (!panel) return;
 
     const onMove = (e: MouseEvent) => {
+      if (!this.tilt()) return;
       const rect = panel.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;

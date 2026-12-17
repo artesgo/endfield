@@ -102,6 +102,15 @@ ef-divider {
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: 1rem;
 }
+.smart-demo {
+  max-width: 30rem;
+}
+.smart-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
 
 .toggle-grid {
   display: grid;

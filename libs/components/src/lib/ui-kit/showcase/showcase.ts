@@ -16,6 +16,8 @@ import {
   EfRow,
   EfSearch,
   EfSelect,
+  EfSmartDropdown,
+  EfSmartResult,
   EfSkeleton,
   EfStat,
   EfStepper,
@@ -43,6 +45,7 @@ import {
     EfProgress,
     EfSearch,
     EfSelect,
+    EfSmartDropdown,
     EfSkeleton,
     EfStat,
     EfStepper,
@@ -63,6 +66,15 @@ export class KitShowcase {
   ];
 
   readonly searchOptions = ['Thermite Cutter', 'Sundering Blade', 'Long Spring', 'Twilight Staff'];
+
+  readonly smartCatalog: EfSmartResult[] = [
+    { key: 'W-041', value: 'Thermite Cutter', metadata: '6 star | AGI | attack boost' },
+    { key: 'W-012', value: 'Sundering Blade', metadata: '6 star | STR | hp boost' },
+    { key: 'W-088', value: 'Long Spring', metadata: '5 star | INT | arts dmg boost' },
+    { key: 'W-103', value: 'Twilight Staff', metadata: '5 star | WILL | critical rate boost' },
+    { key: 'W-127', value: 'Steel Fortress', metadata: '4 star | DEF | physical resistance' },
+    { key: 'W-154', value: 'Solar Flare', metadata: '5 star | INT | arts dmg boost | climate zone' },
+  ];
 
   readonly columns: EfColumn[] = [
     { key: 'star', label: 'Stars', align: 'center' },
@@ -95,9 +107,13 @@ export class KitShowcase {
   readonly alertClosed = signal(false);
   readonly progress = signal(64);
   readonly selectedRow = signal('');
+  readonly panelTilt = signal(false);
   readonly chipAssault = signal(true);
   readonly chipFlow = signal(false);
   readonly chipTwilight = signal(false);
+  readonly smartResults = signal<EfSmartResult[]>([]);
+  readonly smartQuery = signal('');
+  readonly smartChoice = signal('');
 
   readonly virtualColumns: EfColumn[] = [
     { key: 'id', label: 'ID', align: 'center' },
@@ -114,6 +130,11 @@ export class KitShowcase {
       out.push({ id: i + 1, name: `Item ${i + 1}`, value: i % 100, note: '' });
     }
     return out;
+  }
+
+  streamSmartResults() {
+    const from = this.smartResults().length;
+    this.smartResults.update((results) => [...results, ...this.smartCatalog.slice(from, from + 2)]);
   }
 
   onVirtualCellEdit(e: EfTableCellEdit) {

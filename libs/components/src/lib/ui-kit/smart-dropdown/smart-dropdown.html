@@ -1,0 +1,72 @@
+<div class="smart-dropdown" [class.disabled]="disabled()">
+  @if (label()) {
+    <label class="label" [for]="controlId">{{ label() }}</label>
+  }
+  <div class="field">
+    <svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m10.5 10.5 3 3" />
+    </svg>
+    <input
+      [id]="controlId"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="listId"
+      [attr.aria-activedescendant]="activeId()"
+      [attr.aria-busy]="loading()"
+      [value]="query()"
+      [placeholder]="placeholder()"
+      [disabled]="disabled()"
+      (input)="onInput($event)"
+      (focus)="onFocus()"
+      (keydown)="onKeydown($event)"
+    />
+    @if (query()) {
+      <button type="button" class="clear" aria-label="Clear results" (click)="clear()">
+        <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+          <path d="m2.5 2.5 7 7m0-7-7 7" />
+        </svg>
+      </button>
+    }
+  </div>
+
+  @if (open() && !disabled()) {
+    <div
+      class="results"
+      [class.above]="side() === 'above'"
+      [id]="listId"
+      role="listbox"
+      [attr.aria-label]="label() || 'Results'"
+    >
+      @if (loading()) {
+        <p class="status">Streaming results...</p>
+      }
+      @for (result of matches(); track result.key; let i = $index) {
+        <button
+          type="button"
+          class="result"
+          role="option"
+          [id]="controlId + '-option-' + i"
+          [class.active]="i === activeIndex()"
+          [attr.aria-selected]="i === activeIndex()"
+          (mousedown)="$event.preventDefault()"
+          (mouseenter)="activeIndex.set(i)"
+          (click)="choose(result)"
+        >
+          <span class="key">{{ result.key }}</span>
+          <span class="value">{{ result.value }}</span>
+          @if (result.metadata) {
+            <span class="metadata">{{ result.metadata }}</span>
+          }
+        </button>
+      } @empty {
+        @if (!loading()) {
+          <p class="status">{{ emptyMessage() }}</p>
+        }
+      }
+    </div>
+  }
+</div>

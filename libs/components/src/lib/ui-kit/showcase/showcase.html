@@ -77,6 +77,25 @@
       <ef-input label="Required field" error="A designation is required." [required]="true" />
     </div>
 
+    <ef-divider label="Smart dropdown" />
+
+    <div class="smart-demo">
+      <ef-smart-dropdown
+        label="Weapon intel"
+        placeholder="Search key, value or metadata"
+        [results]="smartResults()"
+        [query]="smartQuery()"
+        (queryChange)="smartQuery.set($event)"
+        (selection)="smartChoice.set($event.value)"
+      />
+      <div class="smart-actions">
+        <ef-button size="sm" (click)="streamSmartResults()">Stream batch</ef-button>
+        @if (smartChoice()) {
+          <ef-badge tone="originium">picked | {{ smartChoice() }}</ef-badge>
+        }
+      </div>
+    </div>
+
     <ef-divider label="Toggles" />
 
     <div class="toggle-grid">
@@ -223,6 +242,18 @@
       >
         Alternate anchor
       </ef-button>
+    </div>
+  </ef-panel>
+
+  <ef-panel eyebrow="06 · Panel" heading="Tilt on hover" [tilt]="panelTilt()">
+    <div panel-actions>
+      <ef-switch label="Tilt" [checked]="panelTilt()" (checkedChange)="panelTilt.set($event)" />
+    </div>
+    <div class="actions">
+      <span class="table-note">Hover this panel to tilt it in 3D. Switch tilt off and it snaps straight.</span>
+      @if (panelTilt()) {
+        <ef-badge tone="originium">tilt active</ef-badge>
+      }
     </div>
   </ef-panel>
 

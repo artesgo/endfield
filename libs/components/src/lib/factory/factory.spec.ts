@@ -82,8 +82,18 @@ describe('Factory', () => {
     expect(component.lineDraw(component.lines()[0])).toBe(0);
   });
 
-  it('ignores an upgrade for a line that does not exist', () => {
+  it('logs an online toggle and reports a fed fabricator as running', () => {
+    component.toggleLine(1, true);
+    component.ingots.set(50);
+    component.lines.set([{ id: 1, recipe: 'fabricate', level: 1, active: true }]);
+
+    expect(component.logs()[0].event).toContain('online');
+    expect(component.lineState(component.lines()[0])).toBe('running');
+  });
+
+  it('ignores changes to a line that does not exist', () => {
     component.upgrade(99);
+    component.setRecipe(99, 'smelt');
 
     expect(component.lines()).toHaveLength(1);
   });

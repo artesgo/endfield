@@ -102,6 +102,19 @@ describe('FoundrySim', () => {
     expect(sim.fluidAt(sim.index(1, 1))).toBeNull();
   });
 
+  it('treats an empty cell as a 1x1 footprint with a plain output belt', () => {
+    const sim = smallSim();
+    const target = sim.index(2, 0);
+    sim.beltDir[target] = 0; // east, away from the empty cell at (1, 0)
+    const privateSim = sim as unknown as {
+      footprintOf: (i: number) => number[];
+      isOutputBelt: (i: number, t: number) => boolean;
+    };
+
+    expect(privateSim.footprintOf(sim.index(1, 0))).toEqual([sim.index(1, 0)]);
+    expect(privateSim.isOutputBelt(sim.index(1, 0), target)).toBe(true);
+  });
+
   it('only places a miner on an ore deposit', () => {
     const sim = smallSim();
     sim.terrain[sim.index(0, 0)] = 'iron';

@@ -28,3 +28,10 @@ export interface EfColumn {
 }
 
 export type EfRow = Record<string, unknown>;
+
+/** One streamed result card: key and metadata are secondary, value is the pick. */
+export interface EfSmartResult {
+  key: string;
+  value: string;
+  metadata?: string;
+}
