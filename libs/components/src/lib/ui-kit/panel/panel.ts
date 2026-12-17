@@ -1,11 +1,11 @@
-import { booleanAttribute, Component, ElementRef, inject, input, OnDestroy, Renderer2 } from '@angular/core';
+import { AfterViewInit, booleanAttribute, Component, ElementRef, inject, input, OnDestroy, Renderer2 } from '@angular/core';
 
 @Component({
   selector: 'ef-panel',
   templateUrl: './panel.html',
   styleUrl: './panel.css',
 })
-export class EfPanel implements OnDestroy {
+export class EfPanel implements AfterViewInit, OnDestroy {
   heading = input('');
   eyebrow = input('');
   padded = input(true, { transform: booleanAttribute });
@@ -15,20 +15,18 @@ export class EfPanel implements OnDestroy {
   private renderer = inject(Renderer2);
   private cleanupFns: (() => void)[] = [];
 
-  constructor() {
+  ngAfterViewInit(): void {
     const host = this.el.nativeElement as HTMLElement;
     const panel = host.querySelector('.panel') as HTMLElement;
     if (!panel) return;
 
-    // Track mouse position and apply 3D tilt
     const onMove = (e: MouseEvent) => {
       const rect = panel.getBoundingClientRect();
-      // Normalize cursor position to -1..1 from center
       const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
       const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-      // Tilt towards cursor: max 8 degrees
-      const rotateY = x * 8;
-      const rotateX = -y * 8;
+      const max = 4 * Math.min(1, Math.max(0.35, 260 / Math.max(rect.height, 1)));
+      const rotateY = -x * max;
+      const rotateX = y * max;
       panel.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
     };
 

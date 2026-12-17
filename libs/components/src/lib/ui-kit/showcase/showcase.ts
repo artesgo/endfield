@@ -22,6 +22,7 @@ import {
   EfSwitch,
   EfTab,
   EfTable,
+  EfTableCellEdit,
   EfTabs,
   EfTooltip,
 } from '../index';
@@ -97,4 +98,31 @@ export class KitShowcase {
   readonly chipAssault = signal(true);
   readonly chipFlow = signal(false);
   readonly chipTwilight = signal(false);
+
+  readonly virtualColumns: EfColumn[] = [
+    { key: 'id', label: 'ID', align: 'center' },
+    { key: 'name', label: 'Name', editable: true },
+    { key: 'value', label: 'Value', align: 'right', editable: true, inputType: 'number' },
+    { key: 'note', label: 'Note', editable: true },
+  ];
+  readonly virtualRows = signal<EfRow[]>(this.makeVirtualRows(5000));
+  readonly lastEdit = signal('');
+
+  private makeVirtualRows(n: number): EfRow[] {
+    const out: EfRow[] = [];
+    for (let i = 0; i < n; i++) {
+      out.push({ id: i + 1, name: `Item ${i + 1}`, value: i % 100, note: '' });
+    }
+    return out;
+  }
+
+  onVirtualCellEdit(e: EfTableCellEdit) {
+    this.virtualRows.update((rows) => {
+      const next = rows.slice();
+      const row = next[e.rowIndex];
+      if (row) row[e.key] = e.value as never;
+      return next;
+    });
+    this.lastEdit.set(`row ${e.rowIndex + 1}, ${e.key} = ${String(e.value)}`);
+  }
 }

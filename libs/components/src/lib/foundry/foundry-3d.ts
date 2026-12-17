@@ -16,6 +16,9 @@ const DIR_STEPS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
+/** Cone yaw per belt direction; cones point +Z after rotateX(PI/2). */
+const CONE_YAW: ReadonlyArray<number> = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
+
 const MAX_ITEMS = 4096;
 
 export interface SceneView {
@@ -46,6 +49,9 @@ export class FoundryScene {
   private belts: THREE.InstancedMesh | null = null;
   private beltArrows: THREE.InstancedMesh | null = null;
   private beltGhost: THREE.InstancedMesh | null = null;
+  /** Ghost preview for the single-tile logistics tools: tinted tile + direction cones. */
+  private ghostBox: THREE.InstancedMesh | null = null;
+  private ghostArrows: THREE.InstancedMesh | null = null;
   private cursorGrid: THREE.Object3D | null = null;
   private items: THREE.InstancedMesh | null = null;
   private hoverBox: THREE.LineSegments | null = null;
@@ -92,7 +98,7 @@ export class FoundryScene {
 
     // Frame whatever the player has already built; an empty colony opens on the map centre.
     const structures = this.structureCells();
-    this.frameStructures(structures, false);
+    this.frameStructures(structures);
     this.camera = new THREE.PerspectiveCamera(45, width / Math.max(1, height), 0.1, 2000);
 
     // Ground runs past the map so its far edge never shows up as a horizon line.
@@ -120,13 +126,14 @@ export class FoundryScene {
     this.belts.frustumCulled = false; // instances span the whole map, not the origin bbox
     scene.add(this.belts);
 
-    // Small cones point in each belt's travel direction so flow reads at a glance.
+    // Small cones point in each belt's travel direction so flow reads at a glance. White base:
+    // per-instance colours tint it, and a splitter needs four cones (one input + three outputs).
     const arrow = new THREE.ConeGeometry(0.16, 0.28, 4);
     arrow.rotateX(Math.PI / 2);
     this.beltArrows = new THREE.InstancedMesh(
       arrow,
-      new THREE.MeshStandardMaterial({ color: '#d6e2ef', roughness: 0.45, metalness: 0.25 }),
-      this.sim.width * this.sim.height,
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45, metalness: 0.25 }),
+      this.sim.width * this.sim.height * 4,
     );
     this.beltArrows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.beltArrows.count = 0;
@@ -153,6 +160,34 @@ export class FoundryScene {
     this.beltGhost.count = 0;
     this.beltGhost.frustumCulled = false;
     scene.add(this.beltGhost);
+
+    // Ghost preview for splitter/merger/cross: translucent tile tinted like the placed
+    // kind, plus its in/out cones. White base materials so instanceColor tints true.
+    this.ghostBox = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.92, 0.08, 0.92),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, roughness: 0.8 }),
+      1,
+    );
+    this.ghostBox.count = 0;
+    this.ghostBox.frustumCulled = false;
+    scene.add(this.ghostBox);
+
+    const ghostArrow = new THREE.ConeGeometry(0.16, 0.28, 4);
+    ghostArrow.rotateX(Math.PI / 2);
+    this.ghostArrows = new THREE.InstancedMesh(
+      ghostArrow,
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.6,
+        roughness: 0.45,
+        metalness: 0.25,
+      }),
+      4,
+    );
+    this.ghostArrows.count = 0;
+    this.ghostArrows.frustumCulled = false;
+    scene.add(this.ghostArrows);
 
     // Bright grid patch that follows the cursor while a build tool is active, so the
     // cells a click would fill read clearly against the dark ground.
@@ -183,7 +218,7 @@ export class FoundryScene {
     if (!THREE || !this.renderer || !this.scene || !this.camera) return;
     this.lastTool = view.tool;
     if (this.builtVersion !== this.sim.structureVersion) {
-      this.frameStructures(this.structureCells(), true);
+      // Rebuild the static meshes only — the camera stays where the player put it.
       this.buildStatic();
     }
     this.syncItems(view.progress);
@@ -207,12 +242,14 @@ export class FoundryScene {
     this.THREE = null;
   }
 
-  /** Move the camera target in screen-relative directions (WASD). */
+  /** Move the camera target in screen-relative directions (WASD). `forward`/`right` are already
+   *  scaled by the frame's real duration, so the glide is constant in wall-clock time. */
   pan(forward: number, right: number): void {
+    const speed = this.distance * 0.9; // world units per second; zoomed-out views cover more ground
     const s = Math.sin(this.yaw);
     const c = Math.cos(this.yaw);
-    this.target.x += -s * forward + c * right;
-    this.target.z += -c * forward - s * right;
+    this.target.x += (-s * forward + c * right) * speed;
+    this.target.z += (-c * forward - s * right) * speed;
   }
 
   /** Origin cells of buildings plus belt tiles — the things the 3D view actually draws. */
@@ -222,10 +259,10 @@ export class FoundryScene {
     return cells;
   }
 
-  /** Keep new belts/buildings inside the camera view; don't undo manual zoom. */
-  private frameStructures(cells: number[], keepDistance: boolean): void {
+  /** Frame the built structures once at startup, so the camera opens on the colony. */
+  private frameStructures(cells: number[]): void {
     if (!cells.length) {
-      if (!keepDistance) this.target = { x: this.sim.width / 2, z: this.sim.height / 2 };
+      this.target = { x: this.sim.width / 2, z: this.sim.height / 2 };
       return;
     }
     const target = {
@@ -242,7 +279,7 @@ export class FoundryScene {
       0,
     );
     this.target = target;
-    if (!keepDistance) this.distance = Math.min(160, Math.max(18, span * 3 + 16));
+    this.distance = Math.min(160, Math.max(18, span * 3 + 16));
   }
 
   private updateCamera(): void {
@@ -317,13 +354,11 @@ export class FoundryScene {
     const arrows = this.beltArrows;
     if (belts) {
       belts.count = beltCells.length;
-      if (arrows) arrows.count = beltCells.length;
       const matrix = new THREE.Matrix4();
       const rotation = new THREE.Matrix4();
       const position = new THREE.Matrix4();
       const color = new THREE.Color();
-      // Cone points +Z after rotateX(PI/2); yaw it to the belt's travel direction.
-      const yawByDir = [Math.PI / 2, 0, -Math.PI / 2, Math.PI] as const;
+      let arrowAt = 0;
       beltCells.forEach((cell, n) => {
         const x = (cell % this.sim.width) + 0.5;
         const z = Math.floor(cell / this.sim.width) + 0.5;
@@ -336,17 +371,54 @@ export class FoundryScene {
 
         if (arrows) {
           const dir = this.sim.beltDir[cell] ?? 0;
-          position.makeTranslation(x, 0.3, z);
-          rotation.makeRotationY(yawByDir[dir]);
-          arrows.setMatrixAt(n, position.multiply(rotation));
+          // Cones mirror the 2D map's arrows: cyan marks flow in, gold/green marks flow out.
+          const put = (ox: number, oz: number, yaw: number, hex: string): void => {
+            position.makeTranslation(x + ox, 0.3, z + oz);
+            rotation.makeRotationY(yaw);
+            arrows.setMatrixAt(arrowAt, position.multiply(rotation));
+            arrows.setColorAt(arrowAt, color.set(hex));
+            arrowAt++;
+          };
+          if (kind) this.logisticsCones(kind, dir, x, z, put);
+          else put(0, 0, CONE_YAW[dir], '#d6e2ef');
         }
       });
+      if (arrows) arrows.count = arrowAt;
       belts.instanceMatrix.needsUpdate = true;
       if (belts.instanceColor) belts.instanceColor.needsUpdate = true;
-      if (arrows) arrows.instanceMatrix.needsUpdate = true;
+      if (arrows) {
+        arrows.instanceMatrix.needsUpdate = true;
+        if (arrows.instanceColor) arrows.instanceColor.needsUpdate = true;
+      }
     }
 
     this.builtVersion = this.sim.structureVersion;
+  }
+
+  /** Cone layout for one logistics tile: cyan = flow in, gold/green = flow out.
+   *  Shared by placed tiles and the ghost preview so the two never drift apart. */
+  private logisticsCones(
+    kind: 'splitter' | 'merger' | 'cross',
+    dir: Dir,
+    x: number,
+    z: number,
+    put: (ox: number, oz: number, yaw: number, hex: string) => void,
+  ): void {
+    const [sx, sz] = DIR_STEPS[dir];
+    const [p1x, p1z] = DIR_STEPS[(dir + 1) % 4];
+    const [p3x, p3z] = DIR_STEPS[(dir + 3) % 4];
+    if (kind === 'splitter') {
+      put(-sx * 0.55, -sz * 0.55, CONE_YAW[dir], '#6ee7f0'); // input from behind
+      put(sx * 0.25, sz * 0.25, CONE_YAW[dir], '#f0c04a'); // straight output
+      put(p1x * 0.25, p1z * 0.25, CONE_YAW[(dir + 1) % 4], '#f0c04a'); // both side outputs
+      put(p3x * 0.25, p3z * 0.25, CONE_YAW[(dir + 3) % 4], '#f0c04a');
+    } else if (kind === 'merger') {
+      put(sx * 0.25, sz * 0.25, CONE_YAW[dir], '#6ee7f0'); // output
+      put(p1x * 0.55, p1z * 0.55, CONE_YAW[(dir + 3) % 4], '#5ad97a'); // inputs from the sides
+      put(p3x * 0.55, p3z * 0.55, CONE_YAW[(dir + 1) % 4], '#5ad97a');
+    } else {
+      put(0, 0, CONE_YAW[dir], '#d6e2ef');
+    }
   }
 
   /** Transient build aids: the ghost belt line and the grid patch under the cursor. */
@@ -366,6 +438,49 @@ export class FoundryScene {
         ghost.instanceMatrix.needsUpdate = true;
       } else {
         ghost.count = 0;
+      }
+    }
+
+    // Ghost preview for splitter/merger/cross: a translucent tile tinted like the
+    // placed kind, with the same in/out cones, so the direction reads before clicking.
+    const THREE = this.THREE;
+    const box = this.ghostBox;
+    const arrows = this.ghostArrows;
+    if (THREE && box && arrows) {
+      const tool = view.tool;
+      const hover = view.hover;
+      if (
+        hover !== null &&
+        (tool === 'splitter' || tool === 'merger' || tool === 'cross') &&
+        this.sim.canPlace(hover, tool)
+      ) {
+        const x = (hover % this.sim.width) + 0.5;
+        const z = Math.floor(hover / this.sim.width) + 0.5;
+        const matrix = new THREE.Matrix4();
+        matrix.makeTranslation(x, 0.2, z); // above real belts (y=0.18) so both stay visible
+        box.setMatrixAt(0, matrix);
+        box.setColorAt(0, new THREE.Color(tool === 'merger' ? '#5ad97a' : '#f0c04a'));
+        box.count = 1;
+        box.instanceMatrix.needsUpdate = true;
+        if (box.instanceColor) box.instanceColor.needsUpdate = true;
+
+        let n = 0;
+        const put = (ox: number, oz: number, yaw: number, hex: string): void => {
+          const position = new THREE.Matrix4();
+          const rotation = new THREE.Matrix4();
+          position.makeTranslation(x + ox, 0.32, z + oz); // just above the ghost tile
+          rotation.makeRotationY(yaw);
+          arrows.setMatrixAt(n, position.multiply(rotation));
+          arrows.setColorAt(n, new THREE.Color(hex));
+          n++;
+        };
+        this.logisticsCones(tool, view.beltDir, x, z, put);
+        arrows.count = n;
+        arrows.instanceMatrix.needsUpdate = true;
+        if (arrows.instanceColor) arrows.instanceColor.needsUpdate = true;
+      } else {
+        box.count = 0;
+        arrows.count = 0;
       }
     }
 

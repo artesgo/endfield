@@ -454,6 +454,7 @@ export class Foundry {
   private timer: ReturnType<typeof setInterval> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private rafId: number | null = null;
+  private lastFrameAt: number | null = null;
   private lastTickAt = 0;
 
   @ViewChild('mapCanvas', { static: true }) canvasEl!: { nativeElement: HTMLCanvasElement };
@@ -496,6 +497,8 @@ export class Foundry {
   readonly mouseX = signal(0);
   readonly mouseY = signal(0);
   readonly pointerInside = signal(false);
+  // WASD keys currently held down; the frame loop glides the view while they are pressed.
+  private readonly held = new Set<'w' | 'a' | 's' | 'd'>();
   // Drag-to-pan state
   private isDragging = false;
   private dragStartX = 0;
@@ -651,11 +654,32 @@ export class Foundry {
 
   /** Renders continuously so items glide; schedules the next frame when rAF exists. */
   private frame = (): void => {
+    const now = performance.now();
+    // Movement is wall-clock based, so a hitchy frame rate (sim ticks, WebGL load) does not
+    // make the pan lurch; the clamp stops a suspended tab from teleporting the view on resume.
+    const dt = this.lastFrameAt === null ? 0 : Math.min(now - this.lastFrameAt, 100) / 1000;
+    this.lastFrameAt = now;
+    this.applyHeldKeys(dt);
     this.render();
     if (typeof requestAnimationFrame !== 'undefined') {
       this.rafId = requestAnimationFrame(this.frame);
     }
   };
+
+  /** Glides the view while WASD is held, so movement is smooth instead of snapping to the grid.
+   *  `dt` is the frame's real duration in seconds; speeds below are per-second. */
+  private applyHeldKeys(dt: number): void {
+    if (!this.held.size) return;
+    const forward = (this.held.has('w') ? 1 : 0) - (this.held.has('s') ? 1 : 0);
+    const right = (this.held.has('d') ? 1 : 0) - (this.held.has('a') ? 1 : 0);
+    if (this.view3d()) {
+      this.scene?.pan(forward * dt, right * dt);
+    } else {
+      const step = this.tileSize() * 12 * dt; // 12 tiles per second, whatever the frame rate
+      this.offsetX.update((v) => v - right * step);
+      this.offsetY.update((v) => v + forward * step);
+    }
+  }
 
   /** Layout the canvas with a fixed tile size so the map can be scrolled. */
   layout(): void {
@@ -913,17 +937,20 @@ export class Foundry {
 
       const k = key.toLowerCase();
       if (k !== 'w' && k !== 'a' && k !== 's' && k !== 'd') return;
-      if (this.view3d()) {
-        this.scene?.pan(k === 'w' ? 2 : k === 's' ? -2 : 0, k === 'd' ? 2 : k === 'a' ? -2 : 0);
-      } else {
-        const step = this.tileSize();
-        this.offsetX.update((v) => v + (k === 'a' ? step : k === 'd' ? -step : 0));
-        this.offsetY.update((v) => v + (k === 'w' ? step : k === 's' ? -step : 0));
-      }
-      this.render();
+      this.held.add(k as 'w' | 'a' | 's' | 'd');
     };
+    const onKeyUp = (event: KeyboardEvent): void => {
+      this.held.delete(event.key.toLowerCase() as 'w' | 'a' | 's' | 'd');
+    };
+    const onBlur = (): void => this.held.clear(); // a key held while the window loses focus would otherwise stick
     window.addEventListener('keydown', onKey);
-    this.destroyRef.onDestroy(() => window.removeEventListener('keydown', onKey));
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    });
   }
 
   private render(): void {
@@ -983,6 +1010,8 @@ export class Foundry {
     duration: number;
     buffer: string;
     coord: string;
+    inputs: string[];
+    outputs: string[];
   } | null {
     const i = this.selected();
     if (i === null) return null;
@@ -995,6 +1024,18 @@ export class Foundry {
         .filter(([, n]) => (n as number) > 0)
         .map(([k, n]) => `${n} ${k}`)
         .join(', ') || 'empty';
+    // What the building consumes / produces, for the detail modal's two columns.
+    let inputs: string[] = [];
+    let outputs: string[] = [];
+    if (b.kind === 'miner') outputs = [itemLabel(b.ore as ItemKind)];
+    else if (b.kind === 'water-pump') outputs = ['Water'];
+    else if (b.kind === 'gas-pump') outputs = ['Gas'];
+    else if (b.kind === 'export-depot') inputs = ['Any item'];
+    else {
+      if (spec?.ore) inputs = ['Ore (any)'];
+      for (const kind of Object.keys(spec?.inputs ?? {})) inputs.push(itemLabel(kind as ItemKind));
+      outputs = spec?.output ? [itemLabel(spec.output)] : ['Ingot (from ore)'];
+    }
     return {
       label: BUILDING_LABEL[b.kind],
       status,
@@ -1005,6 +1046,8 @@ export class Foundry {
       duration: spec?.duration ?? 0,
       buffer,
       coord: this.coord(i),
+      inputs,
+      outputs,
     };
   }
 

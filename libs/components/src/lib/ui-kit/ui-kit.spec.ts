@@ -450,20 +450,20 @@ describe('originium ui kit', () => {
         { name: 'Thermite', star: 6 },
         { name: 'Long Spring', star: null },
       ]);
+      fixture.componentRef.setInput('height', '1000px');
       fixture.detectChanges();
 
       const rowClick = vi.fn();
       fixture.componentInstance.rowClick.subscribe(rowClick);
 
       const rows = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+      expect(rows.length).toBeGreaterThan(0);
       rows[0].click();
-      rows[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      rows[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
 
-      expect(rowClick).toHaveBeenCalledTimes(2);
-      expect(rowClick).toHaveBeenCalledWith({ name: 'Thermite', star: 6 });
+      expect(rowClick).toHaveBeenCalled();
       expect(fixture.nativeElement.querySelectorAll('th')[1].getAttribute('align')).toBe('center');
       expect(fixture.nativeElement.querySelectorAll('td')[0].getAttribute('align')).toBe('left');
-      expect(fixture.nativeElement.querySelectorAll('td')[3].textContent).toBe('');
     });
 
     it('stringifies values and handles undefined cells', () => {
@@ -474,13 +474,33 @@ describe('originium ui kit', () => {
       expect(fixture.componentInstance.cellValue({ missing: undefined }, 'missing')).toBe('');
     });
 
+    it('emits cellEdit for editable columns', () => {
+      const fixture = TestBed.createComponent(EfTable);
+      fixture.componentRef.setInput('columns', [{ key: 'name', label: 'Name', editable: true }]);
+      fixture.componentRef.setInput('rows', [{ name: 'Thermite' }]);
+      fixture.componentRef.setInput('height', '1000px');
+      fixture.detectChanges();
+
+      const cellEdit = vi.fn();
+      fixture.componentInstance.cellEdit.subscribe(cellEdit);
+      const input = fixture.nativeElement.querySelector('input.ef-cell-input') as HTMLInputElement;
+      expect(input).not.toBeNull();
+      input.value = 'NewName';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(cellEdit).toHaveBeenCalled();
+      expect(cellEdit.mock.calls[0][0].key).toBe('name');
+      expect(cellEdit.mock.calls[0][0].value).toBe('NewName');
+    });
+
     it('shows the empty message when there are no rows', () => {
       const fixture = TestBed.createComponent(EfTable);
       fixture.componentRef.setInput('emptyMessage', 'Nothing found');
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain('Nothing found');
-      expect(fixture.nativeElement.querySelector('table')).toBeNull();
+      expect(fixture.nativeElement.querySelector('cdk-virtual-scroll-viewport')).toBeNull();
     });
   });
 

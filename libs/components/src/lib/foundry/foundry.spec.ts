@@ -1374,7 +1374,7 @@ describe('Foundry', () => {
     expect(panel?.querySelectorAll('ef-chip')).toHaveLength(4);
   });
 
-  it('shows the selected building as a floating card', () => {
+  it('opens a detail modal for the selected building with inputs and outputs', () => {
     const smelterIndex = component.sim.index(1, 0);
     component.sim.place(smelterIndex, 'smelter');
     component.setTool('select');
@@ -1382,8 +1382,25 @@ describe('Foundry', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.selection-panel')).not.toBeNull();
-    expect(element.querySelector('.selection-panel')?.textContent).toContain('Smelter');
+    expect(component.inspectOpen()).toBe(true);
+    expect(element.querySelector('.io-grid')).not.toBeNull();
+    expect(element.querySelector('.dialog .title')?.textContent).toContain('Smelter');
+    expect(element.textContent).toContain('Ore (any)');
+    expect(element.textContent).toContain('Water');
+    expect(element.textContent).toContain('Ingot (from ore)');
+  });
+
+  it('closes the detail modal when empty ground is clicked', () => {
+    const smelterIndex = component.sim.index(1, 0);
+    component.sim.place(smelterIndex, 'smelter');
+    component.setTool('select');
+    component.onCellClick(smelterIndex);
+    const emptyIndex = component.sim.terrain.findIndex((t) => t === 'empty');
+
+    component.onCellClick(emptyIndex);
+
+    expect(component.inspectOpen()).toBe(false);
+    expect(component.selected()).toBeNull();
   });
 
   it('draws the map once a 2d context is available', () => {
@@ -1537,23 +1554,32 @@ describe('Foundry', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
   });
 
-  it('pans the 2D map with WASD keys', () => {
+  it('glides the 2D map smoothly while WASD is held', () => {
     fixture.detectChanges();
     component.offsetX.set(100);
     component.offsetY.set(100);
     component.tileSize.set(28);
+    // Drive one "second" of held movement per call: speed is 12 tiles/s, frame-rate independent.
+    const glide = () => (component as unknown as { applyHeldKeys(dt: number): void }).applyHeldKeys(1);
+    const step = 28 * 12;
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
-    expect(component.offsetX()).toBe(128);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
-    expect(component.offsetX()).toBe(100);
+    glide();
+    expect(component.offsetX()).toBe(100 + step);
+
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
-    expect(component.offsetY()).toBe(128);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
-    expect(component.offsetY()).toBe(100);
+    glide();
+    expect(component.offsetX()).toBe(100 + 2 * step); // still held: keeps gliding
+    expect(component.offsetY()).toBe(100 + step);
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'a' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w' }));
+    glide();
+    expect(component.offsetX()).toBe(100 + 2 * step); // released: movement stops
+    expect(component.offsetY()).toBe(100 + step);
   });
 
-  it('routes WASD to the 3D scene and ignores typing targets', () => {
+  it('routes held WASD to the 3D scene and ignores typing targets', () => {
     fixture.detectChanges();
     const pan = vi.fn();
     (component as unknown as { scene: { pan: (f: number, r: number) => void; sync: () => void; dispose: () => void } }).scene = {
@@ -1562,25 +1588,31 @@ describe('Foundry', () => {
       dispose: () => undefined,
     };
     component.view3d.set(true);
+    // dt of 1 keeps the expected pan arguments clean: pan gets (forward × dt, right × dt).
+    const glide = () => (component as unknown as { applyHeldKeys(dt: number): void }).applyHeldKeys(1);
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+    glide();
+    expect(pan).toHaveBeenLastCalledWith(1, 0);
+
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
-    expect(pan).toHaveBeenCalledWith(2, 0);
-    expect(pan).toHaveBeenCalledWith(-2, 0);
-    expect(pan).toHaveBeenCalledWith(0, -2);
-    expect(pan).toHaveBeenCalledWith(0, 2);
+    glide();
+    expect(pan).toHaveBeenLastCalledWith(0, -1);
 
     const input = document.createElement('input');
     document.body.appendChild(input);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
-    expect(pan).toHaveBeenCalledTimes(4);
+    glide();
+    expect(pan).toHaveBeenLastCalledWith(0, -1); // 'w' typed in a field did not pan
+    expect(pan).toHaveBeenCalledTimes(3);
     input.remove();
 
     const area = document.createElement('textarea');
     document.body.appendChild(area);
-    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+    area.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
+    glide();
+    expect(pan).toHaveBeenLastCalledWith(0, -1);
     expect(pan).toHaveBeenCalledTimes(4);
     area.remove();
   });

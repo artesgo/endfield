@@ -117,6 +117,24 @@
       (rowClick)="selectedRow.set($any($event).name.toString())"
     />
 
+    <ef-divider label="Virtual + editable (5k rows)" />
+
+    <div class="table-head">
+      <span class="table-note">Virtual scroll (CDK), editable cells emit `cellEdit` (local state).</span>
+      @if (lastEdit()) {
+        <ef-badge tone="holo">edit · {{ lastEdit() }}</ef-badge>
+      }
+    </div>
+
+    <ef-table
+      [columns]="virtualColumns"
+      [rows]="virtualRows()"
+      height="360px"
+      [rowHeight]="44"
+      emptyMessage="No virtual rows."
+      (cellEdit)="onVirtualCellEdit($event)"
+    />
+
     <ef-divider label="Tabs" />
 
     <ef-tabs
