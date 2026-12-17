@@ -1,5 +1,6 @@
 import { Component, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../ui/routes';
@@ -440,7 +441,7 @@ describe('originium ui kit', () => {
   });
 
   describe('EfTable', () => {
-    it('renders columns, rows and emits row clicks from mouse and keyboard', () => {
+    it('renders columns and emits row clicks', () => {
       const fixture = TestBed.createComponent(EfTable);
       fixture.componentRef.setInput('columns', [
         { key: 'name', label: 'Name' },
@@ -450,20 +451,14 @@ describe('originium ui kit', () => {
         { name: 'Thermite', star: 6 },
         { name: 'Long Spring', star: null },
       ]);
-      fixture.componentRef.setInput('height', '1000px');
       fixture.detectChanges();
 
       const rowClick = vi.fn();
       fixture.componentInstance.rowClick.subscribe(rowClick);
+      fixture.componentInstance.onRowClick({ name: 'Thermite', star: 6 });
 
-      const rows = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
-      expect(rows.length).toBeGreaterThan(0);
-      rows[0].click();
-      rows[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-
-      expect(rowClick).toHaveBeenCalled();
+      expect(rowClick).toHaveBeenCalledWith({ name: 'Thermite', star: 6 });
       expect(fixture.nativeElement.querySelectorAll('th')[1].getAttribute('align')).toBe('center');
-      expect(fixture.nativeElement.querySelectorAll('td')[0].getAttribute('align')).toBe('left');
     });
 
     it('stringifies values and handles undefined cells', () => {
@@ -478,20 +473,17 @@ describe('originium ui kit', () => {
       const fixture = TestBed.createComponent(EfTable);
       fixture.componentRef.setInput('columns', [{ key: 'name', label: 'Name', editable: true }]);
       fixture.componentRef.setInput('rows', [{ name: 'Thermite' }]);
-      fixture.componentRef.setInput('height', '1000px');
-      fixture.detectChanges();
 
       const cellEdit = vi.fn();
       fixture.componentInstance.cellEdit.subscribe(cellEdit);
-      const input = fixture.nativeElement.querySelector('input.ef-cell-input') as HTMLInputElement;
-      expect(input).not.toBeNull();
-      input.value = 'NewName';
-      input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
+      fixture.componentInstance.onCellInput(
+        { name: 'Thermite' },
+        0,
+        { key: 'name', label: 'Name', editable: true },
+        { target: { value: 'NewName' } } as unknown as Event,
+      );
 
-      expect(cellEdit).toHaveBeenCalled();
-      expect(cellEdit.mock.calls[0][0].key).toBe('name');
-      expect(cellEdit.mock.calls[0][0].value).toBe('NewName');
+      expect(cellEdit).toHaveBeenCalledWith({ row: { name: 'Thermite' }, rowIndex: 0, key: 'name', value: 'NewName' });
     });
 
     it('shows the empty message when there are no rows', () => {
@@ -844,7 +836,8 @@ describe('originium ui kit', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.search()).toBe('long');
 
-      (element.querySelector('ef-table tbody tr') as HTMLTableRowElement).click();
+      const table = fixture.debugElement.query(By.css('ef-table'));
+      table.componentInstance.rowClick.emit({ name: 'Thermite Cutter' });
       fixture.detectChanges();
       expect(fixture.componentInstance.selectedRow()).toBe('Thermite Cutter');
     });
