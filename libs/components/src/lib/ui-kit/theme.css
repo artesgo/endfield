@@ -97,9 +97,9 @@ ef-dialog {
   letter-spacing: 0.04em;
   line-height: 1.35;
   pointer-events: none;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  /* Not laid out until shown: an always-present box inflates the scroll width
+     of any scroll container (empty scrollable space beside the page). */
+  display: none;
 }
 .ef-tooltip-host[data-tooltip-pos='top']::after {
   bottom: calc(100% + 8px);
@@ -124,6 +124,25 @@ ef-dialog {
 .ef-tooltip-host:hover::after,
 .ef-tooltip-host:focus-visible::after,
 .ef-tooltip-host:focus-within::after {
-  opacity: 1;
-  transform: translateY(0);
+  display: block;
+  animation: ef-tooltip-in 0.16s ease forwards;
+}
+@keyframes ef-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Narrow screens: side tooltips are hover-only and have no room beside the host;
+   they cannot be clamped in pure CSS, so drop them. Top/bottom still centre safely. */
+@media (max-width: 720px) {
+  .ef-tooltip-host[data-tooltip-pos='left']::after,
+  .ef-tooltip-host[data-tooltip-pos='right']::after {
+    display: none;
+  }
 }
