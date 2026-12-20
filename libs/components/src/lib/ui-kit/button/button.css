@@ -93,3 +93,11 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+/* Mobile: every size renders at the compact rhythm, later in source so it wins over .sm/.lg. */
+@media (max-width: 720px) {
+  .button {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.7rem;
+  }
+}

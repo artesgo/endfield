@@ -13,6 +13,7 @@ export * from './progress/progress';
 export * from './search/search';
 export * from './select/select';
 export * from './skeleton/skeleton';
+export * from './smart-dropdown/smart-dropdown';
 export * from './stat/stat';
 export * from './stepper/stepper';
 export * from './switch/switch';

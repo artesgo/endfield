@@ -9,10 +9,12 @@
     "build": "nx run-many --target=build --all",
     "test": "nx run-many --target=test --all",
     "lint": "nx run-many --target=lint --all",
-    "e2e": "nx e2e"
+    "e2e": "nx e2e",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "private": true,
   "dependencies": {
+    "@angular/cdk": "22.0.0",
     "@angular/common": "22.0.0",
     "@angular/compiler": "22.0.0",
     "@angular/core": "22.0.0",

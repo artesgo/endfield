@@ -77,6 +77,25 @@
       <ef-input label="Required field" error="A designation is required." [required]="true" />
     </div>
 
+    <ef-divider label="Smart dropdown" />
+
+    <div class="smart-demo">
+      <ef-smart-dropdown
+        label="Weapon intel"
+        placeholder="Search key, value or metadata"
+        [results]="smartResults()"
+        [query]="smartQuery()"
+        (queryChange)="smartQuery.set($event)"
+        (selection)="smartChoice.set($event.value)"
+      />
+      <div class="smart-actions">
+        <ef-button size="sm" (click)="streamSmartResults()">Stream batch</ef-button>
+        @if (smartChoice()) {
+          <ef-badge tone="originium">picked | {{ smartChoice() }}</ef-badge>
+        }
+      </div>
+    </div>
+
     <ef-divider label="Toggles" />
 
     <div class="toggle-grid">
@@ -115,6 +134,24 @@
       [rows]="rows"
       emptyMessage="No weapons match the current locks."
       (rowClick)="selectedRow.set($any($event).name.toString())"
+    />
+
+    <ef-divider label="Virtual + editable (5k rows)" />
+
+    <div class="table-head">
+      <span class="table-note">Virtual scroll (CDK), editable cells emit `cellEdit` (local state).</span>
+      @if (lastEdit()) {
+        <ef-badge tone="holo">edit · {{ lastEdit() }}</ef-badge>
+      }
+    </div>
+
+    <ef-table
+      [columns]="virtualColumns"
+      [rows]="virtualRows()"
+      height="360px"
+      [rowHeight]="44"
+      emptyMessage="No virtual rows."
+      (cellEdit)="onVirtualCellEdit($event)"
     />
 
     <ef-divider label="Tabs" />
@@ -205,6 +242,18 @@
       >
         Alternate anchor
       </ef-button>
+    </div>
+  </ef-panel>
+
+  <ef-panel eyebrow="06 · Panel" heading="Tilt on hover" [tilt]="panelTilt()">
+    <div panel-actions>
+      <ef-switch label="Tilt" [checked]="panelTilt()" (checkedChange)="panelTilt.set($event)" />
+    </div>
+    <div class="actions">
+      <span class="table-note">Hover this panel to tilt it in 3D. Switch tilt off and it snaps straight.</span>
+      @if (panelTilt()) {
+        <ef-badge tone="originium">tilt active</ef-badge>
+      }
     </div>
   </ef-panel>
 

@@ -1,21 +1,23 @@
 {
   "name": "artesgo-efui",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "build": "ng-packagr -p ng-package.json",
     "publish": "npm run build && npm publish dist/libs/components"
   },
   "peerDependencies": {
-    "@angular/core": "^22.0.0",
+    "@analogjs/vite-plugin-angular": "3.1.0",
+    "@analogjs/vitest-angular": "3.1.0",
+    "@angular/cdk": "22.0.0",
     "@angular/common": "^22.0.0",
-    "@angular/router": "^22.0.0",
-    "@angular/forms": "^22.0.0",
     "@angular/compiler": "^22.0.0",
-    "vite": "^7.3.2",
-    "@analogjs/vite-plugin-angular": "2.2.0",
-    "@analogjs/vitest-angular": "2.2.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "@angular/router": "^22.0.0",
     "@nx/vite": "22.6.5",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "vite": "^7.3.2"
   },
   "sideEffects": false
 }

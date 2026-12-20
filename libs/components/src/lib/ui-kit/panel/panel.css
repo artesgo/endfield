@@ -10,6 +10,7 @@
   /* 3D tilt effect: smooth transition and preserve 3D space */
   transition: transform 0.15s ease-out;
   transform-style: preserve-3d;
+  will-change: transform;
 }
 .panel.accent::before {
   content: '';

@@ -384,4 +384,28 @@ tbody tr:focus-within .maps-tip {
   tbody td {
     padding: 0.5rem 0.6rem;
   }
+
+  /* Mobile table keeps just the weapon name and the owned stepper */
+  th.star,
+  th.primary,
+  th.secondary,
+  th.skill,
+  td.star,
+  td.primary,
+  td.secondary,
+  td.skill {
+    display: none;
+  }
+
+  /* Stat locks as compact uniform tiles so several fit per row */
+  .locks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.4rem;
+  }
+  .lock {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.78rem;
+    text-align: center;
+  }
 }

@@ -1,6 +1,6 @@
 @if (rows().length) {
   <div class="table-wrap">
-    <table>
+    <table class="ef-table-grid">
       <thead>
         <tr>
           @for (column of columns(); track column.key) {
@@ -8,16 +8,45 @@
           }
         </tr>
       </thead>
-      <tbody>
-        @for (row of rows(); track $index) {
-          <tr (click)="onRowClick(row)" (keydown.enter)="onRowClick(row)" tabindex="0">
+    </table>
+    <cdk-virtual-scroll-viewport
+      class="ef-vscroll-viewport"
+      [style.height]="height()"
+      [itemSize]="rowHeight()"
+      [minBufferPx]="rowHeight() * 6"
+      [maxBufferPx]="rowHeight() * 12"
+    >
+      <table class="ef-table-grid">
+        <tbody>
+          <tr
+            *cdkVirtualFor="let row of rows(); let i = index; trackBy: undefined"
+            class="ef-vrow"
+            [style.height.px]="rowHeight()"
+            (click)="onRowClick(row)"
+            (keydown.enter)="onRowClick(row)"
+            tabindex="0"
+          >
             @for (column of columns(); track column.key) {
-              <td [attr.align]="column.align ?? 'left'">{{ cellValue(row, column.key) }}</td>
+              <td [attr.align]="column.align ?? 'left'">
+                @if (column.editable) {
+                  <input
+                    class="ef-cell-input"
+                    [type]="column.inputType ?? 'text'"
+                    [attr.inputmode]="column.inputType === 'number' ? 'decimal' : null"
+                    [value]="cellValue(row, column.key)"
+                    (click)="$event.stopPropagation()"
+                    (blur)="onCellInput(row, i, column, $event)"
+                    (keydown.enter)="$any($event.target).blur()"
+                  />
+                } @else {
+                  {{ cellValue(row, column.key) }}
+                }
+              </td>
             }
           </tr>
-        }
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </cdk-virtual-scroll-viewport>
   </div>
 } @else {
   <p class="empty">{{ emptyMessage() }}</p>

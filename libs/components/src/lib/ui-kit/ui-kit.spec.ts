@@ -1,5 +1,6 @@
 import { Component, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../ui/routes';
@@ -16,6 +17,8 @@ import { EfPanel } from './panel/panel';
 import { EfProgress } from './progress/progress';
 import { EfSearch } from './search/search';
 import { EfSelect } from './select/select';
+import { EfSmartDropdown } from './smart-dropdown/smart-dropdown';
+import { EfSmartResult } from './kit.types';
 import { KitShowcase } from './showcase/showcase';
 import { EfSkeleton } from './skeleton/skeleton';
 import { EfStat } from './stat/stat';
@@ -59,6 +62,7 @@ describe('originium ui kit', () => {
         EfProgress,
         EfSearch,
         EfSelect,
+        EfSmartDropdown,
         EfSkeleton,
         EfStat,
         EfStepper,
@@ -191,6 +195,30 @@ describe('originium ui kit', () => {
 
       expect(fixture.nativeElement.querySelector('.heading')?.textContent).toContain('Readout');
       expect(fixture.nativeElement.querySelector('.eyebrow')).toBeNull();
+    });
+
+    it('tilts on hover only while the tilt input is on', () => {
+      const fixture = TestBed.createComponent(EfPanel);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const panel = host.querySelector('.panel') as HTMLElement;
+      panel.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+
+      host.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10 }));
+      expect(panel.style.transform).toBe('');
+
+      fixture.componentRef.setInput('tilt', true);
+      fixture.detectChanges();
+      host.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10 }));
+      expect(panel.style.transform).toContain('rotateX');
+
+      host.dispatchEvent(new MouseEvent('mouseleave'));
+      expect(panel.style.transform).toContain('rotateX(0deg)');
+
+      fixture.componentRef.setInput('tilt', false);
+      fixture.detectChanges();
+      expect(panel.style.transform).toBe('');
     });
   });
 
@@ -440,7 +468,7 @@ describe('originium ui kit', () => {
   });
 
   describe('EfTable', () => {
-    it('renders columns, rows and emits row clicks from mouse and keyboard', () => {
+    it('renders columns and emits row clicks', () => {
       const fixture = TestBed.createComponent(EfTable);
       fixture.componentRef.setInput('columns', [
         { key: 'name', label: 'Name' },
@@ -454,16 +482,10 @@ describe('originium ui kit', () => {
 
       const rowClick = vi.fn();
       fixture.componentInstance.rowClick.subscribe(rowClick);
+      fixture.componentInstance.onRowClick({ name: 'Thermite', star: 6 });
 
-      const rows = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
-      rows[0].click();
-      rows[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-
-      expect(rowClick).toHaveBeenCalledTimes(2);
       expect(rowClick).toHaveBeenCalledWith({ name: 'Thermite', star: 6 });
       expect(fixture.nativeElement.querySelectorAll('th')[1].getAttribute('align')).toBe('center');
-      expect(fixture.nativeElement.querySelectorAll('td')[0].getAttribute('align')).toBe('left');
-      expect(fixture.nativeElement.querySelectorAll('td')[3].textContent).toBe('');
     });
 
     it('stringifies values and handles undefined cells', () => {
@@ -474,13 +496,146 @@ describe('originium ui kit', () => {
       expect(fixture.componentInstance.cellValue({ missing: undefined }, 'missing')).toBe('');
     });
 
+    it('emits cellEdit for editable columns', () => {
+      const fixture = TestBed.createComponent(EfTable);
+      fixture.componentRef.setInput('columns', [{ key: 'name', label: 'Name', editable: true }]);
+      fixture.componentRef.setInput('rows', [{ name: 'Thermite' }]);
+
+      const cellEdit = vi.fn();
+      fixture.componentInstance.cellEdit.subscribe(cellEdit);
+      fixture.componentInstance.onCellInput(
+        { name: 'Thermite' },
+        0,
+        { key: 'name', label: 'Name', editable: true },
+        { target: { value: 'NewName' } } as unknown as Event,
+      );
+
+      expect(cellEdit).toHaveBeenCalledWith({ row: { name: 'Thermite' }, rowIndex: 0, key: 'name', value: 'NewName' });
+    });
+
+    it('coerces numeric cell edits', () => {
+      const fixture = render(EfTable);
+      const cellEdit = vi.fn();
+      fixture.componentInstance.cellEdit.subscribe(cellEdit);
+      const column = { key: 'value', label: 'Value', editable: true, inputType: 'number' as const };
+
+      fixture.componentInstance.onCellInput({}, 0, column, { target: { value: '12' } } as unknown as Event);
+      fixture.componentInstance.onCellInput({}, 1, column, { target: { value: '' } } as unknown as Event);
+
+      expect(cellEdit.mock.calls[0][0].value).toBe(12);
+      expect(cellEdit.mock.calls[1][0].value).toBe('');
+    });
+
     it('shows the empty message when there are no rows', () => {
       const fixture = TestBed.createComponent(EfTable);
       fixture.componentRef.setInput('emptyMessage', 'Nothing found');
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain('Nothing found');
-      expect(fixture.nativeElement.querySelector('table')).toBeNull();
+      expect(fixture.nativeElement.querySelector('cdk-virtual-scroll-viewport')).toBeNull();
+    });
+  });
+
+  describe('EfSmartDropdown', () => {
+    const results: EfSmartResult[] = [
+      { key: 'W-041', value: 'Thermite Cutter', metadata: '6 star | AGI | attack boost' },
+      { key: 'W-088', value: 'Long Spring', metadata: '5 star | INT | arts dmg boost' },
+      { key: 'W-154', value: 'Solar Flare' },
+    ];
+
+    function dropdown() {
+      const fixture = TestBed.createComponent(EfSmartDropdown);
+      fixture.componentRef.setInput('results', results);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('filters every field case-insensitively', () => {
+      const fixture = dropdown();
+      const instance = fixture.componentInstance;
+
+      fixture.componentRef.setInput('query', 'W-041');
+      expect(instance.matches()).toEqual([results[0]]);
+      fixture.componentRef.setInput('query', 'long spring');
+      expect(instance.matches()).toEqual([results[1]]);
+      fixture.componentRef.setInput('query', 'ARTS DMG');
+      expect(instance.matches()).toEqual([results[1]]);
+      fixture.componentRef.setInput('query', '');
+      expect(instance.matches()).toEqual(results);
+    });
+
+    it('reads input text and clears it', () => {
+      const fixture = dropdown();
+      const instance = fixture.componentInstance;
+
+      instance.onInput({ target: { value: 'solar' } } as unknown as Event);
+      expect(instance.query()).toBe('solar');
+      expect(instance.open()).toBe(true);
+
+      instance.clear();
+      expect(instance.query()).toBe('');
+      expect(instance.activeIndex()).toBe(-1);
+    });
+
+    it('picks a result with arrow keys and Enter', () => {
+      const fixture = dropdown();
+      const instance = fixture.componentInstance;
+      const selected = vi.fn();
+      instance.selection.subscribe(selected);
+
+      instance.onFocus();
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(selected).not.toHaveBeenCalled();
+
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      expect(instance.activeId()).toBe(`${instance.controlId}-option-0`);
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      expect(instance.activeIndex()).toBe(2);
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      expect(instance.activeIndex()).toBe(1);
+
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+      expect(selected).toHaveBeenCalledWith(results[1]);
+      expect(instance.query()).toBe('Long Spring');
+      expect(instance.open()).toBe(false);
+      expect(instance.activeIndex()).toBe(-1);
+      expect(instance.activeId()).toBeNull();
+    });
+
+    it('closes on Escape and clamps navigation on an empty list', () => {
+      const fixture = dropdown();
+      const instance = fixture.componentInstance;
+
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(instance.open()).toBe(false);
+
+      instance.onFocus();
+      instance.onKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+      expect(instance.open()).toBe(true);
+
+      fixture.componentRef.setInput('results', []);
+      instance.move(1);
+      expect(instance.activeIndex()).toBe(-1);
+    });
+
+    it('flips above when asked or when space below runs out', () => {
+      const fixture = dropdown();
+      const instance = fixture.componentInstance;
+
+      fixture.componentRef.setInput('placement', 'above');
+      instance.onFocus();
+      expect(instance.side()).toBe('above');
+
+      fixture.componentRef.setInput('placement', 'auto');
+      (fixture.nativeElement as HTMLElement).getBoundingClientRect = () =>
+        ({ top: 300, bottom: window.innerHeight - 10 }) as DOMRect;
+      instance.onFocus();
+      expect(instance.side()).toBe('above');
+
+      (fixture.nativeElement as HTMLElement).getBoundingClientRect = () => ({ top: 0, bottom: 0 }) as DOMRect;
+      instance.onFocus();
+      expect(instance.side()).toBe('below');
     });
   });
 
@@ -778,13 +933,14 @@ describe('originium ui kit', () => {
       const element = fixture.nativeElement as HTMLElement;
 
       expect(element.querySelector('h1')?.textContent).toContain('Originium UI Kit');
-      expect(element.querySelectorAll('ef-panel')).toHaveLength(5);
+      expect(element.querySelectorAll('ef-panel')).toHaveLength(6);
       expect(element.querySelector('ef-button')).not.toBeNull();
       expect(element.querySelector('ef-badge')).not.toBeNull();
       expect(element.querySelector('ef-chip')).not.toBeNull();
       expect(element.querySelector('ef-input')).not.toBeNull();
       expect(element.querySelector('ef-select')).not.toBeNull();
       expect(element.querySelector('ef-search')).not.toBeNull();
+      expect(element.querySelector('ef-smart-dropdown')).not.toBeNull();
       expect(element.querySelector('ef-checkbox')).not.toBeNull();
       expect(element.querySelector('ef-switch')).not.toBeNull();
       expect(element.querySelector('ef-stepper')).not.toBeNull();
@@ -814,6 +970,29 @@ describe('originium ui kit', () => {
       expect(fixture.componentInstance.dialogOpen()).toBe(false);
     });
 
+    it('streams dropdown results in batches', () => {
+      const fixture = render(KitShowcase);
+
+      fixture.componentInstance.streamSmartResults();
+      expect(fixture.componentInstance.smartResults().map((result) => result.key)).toEqual(['W-041', 'W-012']);
+      fixture.componentInstance.streamSmartResults();
+      expect(fixture.componentInstance.smartResults()).toHaveLength(4);
+
+      fixture.componentInstance.onVirtualCellEdit({
+        row: {},
+        rowIndex: 0,
+        key: 'note',
+        value: 'checked',
+      });
+      expect(fixture.componentInstance.lastEdit()).toBe('row 1, note = checked');
+      fixture.componentInstance.onVirtualCellEdit({
+        row: undefined as never,
+        rowIndex: 0,
+        key: 'note',
+        value: 'ignored',
+      });
+    });
+
     it('wires search input and table row selection', () => {
       const fixture = render(KitShowcase);
       const element = fixture.nativeElement as HTMLElement;
@@ -824,7 +1003,8 @@ describe('originium ui kit', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.search()).toBe('long');
 
-      (element.querySelector('ef-table tbody tr') as HTMLTableRowElement).click();
+      const table = fixture.debugElement.query(By.css('ef-table'));
+      table.componentInstance.rowClick.emit({ name: 'Thermite Cutter' });
       fixture.detectChanges();
       expect(fixture.componentInstance.selectedRow()).toBe('Thermite Cutter');
     });

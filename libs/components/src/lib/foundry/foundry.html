@@ -358,33 +358,49 @@
     </div>
   }
 
-  <!-- Selected building defaults — floats in whenever a machine is selected -->
+  <!-- Selected building details — lightbox modal, inputs left / outputs right -->
   @if (selectedInfo(); as info) {
-    <div class="float selection-panel">
-      <ef-panel eyebrow="Selection" [heading]="info.label">
-        <div class="selection">
-          <header class="selection-head">
-            <span class="selection-coord">{{ info.coord }}</span>
-            <ef-badge [tone]="info.tone" [solid]="info.status === 'running'">{{ info.status }}</ef-badge>
-          </header>
-          @if (info.ore) {
-            <p class="note">Ore: {{ info.ore }}</p>
-          }
-          @if (info.fluid) {
-            <p class="note">Fluid: {{ info.fluid }}</p>
-          }
-          @if (info.duration > 0) {
-            <ef-progress
-              label="Process"
-              [value]="info.progress"
-              [max]="info.duration"
-              [tone]="info.status === 'blocked' ? 'danger' : 'originium'"
-            />
-          }
-          <p class="note">Buffer: {{ info.buffer }}</p>
+    <ef-dialog [title]="info.label" [open]="inspectOpen()" (openChange)="inspectOpen.set($event)">
+      <div class="selection">
+        <header class="selection-head">
+          <span class="selection-coord">{{ info.coord }}</span>
+          <ef-badge [tone]="info.tone" [solid]="info.status === 'running'">{{ info.status }}</ef-badge>
+        </header>
+        @if (info.ore) {
+          <p class="note">Ore: {{ info.ore }}</p>
+        }
+        @if (info.fluid) {
+          <p class="note">Fluid: {{ info.fluid }}</p>
+        }
+        <div class="io-grid">
+          <div class="io-col">
+            <h3 class="io-title">Inputs</h3>
+            @for (item of info.inputs; track item) {
+              <p class="note">{{ item }}</p>
+            } @empty {
+              <p class="note">None</p>
+            }
+          </div>
+          <div class="io-col">
+            <h3 class="io-title">Outputs</h3>
+            @for (item of info.outputs; track item) {
+              <p class="note">{{ item }}</p>
+            } @empty {
+              <p class="note">Ships items out of the colony</p>
+            }
+          </div>
         </div>
-      </ef-panel>
-    </div>
+        @if (info.duration > 0) {
+          <ef-progress
+            label="Process"
+            [value]="info.progress"
+            [max]="info.duration"
+            [tone]="info.status === 'blocked' ? 'danger' : 'originium'"
+          />
+        }
+        <p class="note">Buffer: {{ info.buffer }}</p>
+      </div>
+    </ef-dialog>
   }
 </div>
 
